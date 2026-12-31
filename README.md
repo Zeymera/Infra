@@ -31,3 +31,6 @@ Start Infra first (it creates the network).
 ## Backups
 The `postgres-backup` container dumps **every database** (one custom-format `.dump` each, plus roles in `globals.sql.gz`) on `BACKUP_CRON` (default 02:00) and uploads them to Cloudflare R2 (`R2_BACKUP_*` required; the container refuses to run backups without them). Local copies are deleted after a successful upload unless `LOCAL_RETENTION_DAYS` > 0; a failed upload keeps the local copy. New databases are picked up automatically.
 Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
+
+## Ollama
+`infra-ollama` (pinned `ollama/ollama:0.40.26`) serves LLMs on the `infra-net` network at `http://infra-ollama:11434`. Models are stored in volume `ollama_data`. Pull a model: `docker exec infra-ollama ollama pull <model>`. CPU only by default; for an NVIDIA GPU add a `deploy.resources.reservations.devices` entry.

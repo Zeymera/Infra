@@ -90,6 +90,21 @@ services:
     depends_on: [prometheus]
     networks: [monitoring]
 
+  ollama:
+    image: ollama/ollama:0.40.26
+    container_name: infra-ollama
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks: [infra-net]
+
 networks:
   infra-net:
     # Fixed name so other projects can join it as an external network.
@@ -99,6 +114,7 @@ networks:
     name: ${MONITORING_NETWORK_NAME:-infra-monitoring}
 
 volumes:
+  ollama_data:
   postgres_data:
   rabbitmq_data:
   prometheus_data:
