@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: infra-dashboards
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
+      # one Grafana folder per sub-folder: grafana/dashboards/<app>/*.json
+      foldersFromFilesStructure: true

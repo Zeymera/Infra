@@ -36,3 +36,9 @@ Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
 Keep-alive -1 keeps models loaded; parallelism 1 (from StreamCircle). StreamCircle uses `qwen3:1.7b`: `docker exec infra-ollama ollama pull qwen3:1.7b`.
 
 `infra-ollama` (pinned `ollama/ollama:0.40.26`) serves LLMs on the `infra-net` network at `http://infra-ollama:11434`. Models are stored in volume `ollama_data`. Pull a model: `docker exec infra-ollama ollama pull <model>`. CPU only by default; for an NVIDIA GPU add a `deploy.resources.reservations.devices` entry.
+
+## Per-app monitoring (one Prometheus + one Grafana)
+Apps are separated by an **`app` label**, not by separate instances.
+1. **Metrics:** add `prometheus/targets/<app>.yml` (see `example.yml.disabled`) with `labels: { app: <name>, service: <svc> }`. The target must be reachable on `infra-net`. Prometheus reloads it automatically.
+2. **Dashboards:** put JSON in `grafana/dashboards/<app>/`; each sub-folder becomes a Grafana folder. Filter panels with the `$app` variable / `{app="<name>"}` (see `grafana/dashboards/infra/apps-overview.json`).
+3. Restrict people per app with Grafana teams and folder permissions (UI).

@@ -1,0 +1,6 @@
+# Copy to prometheus/targets/<app>.yml (the .yml extension enables it).
+# Targets must be reachable from Prometheus on the infra-net network.
+- targets: ["streamcircle-webapi:8080"]
+  labels:
+    app: streamcircle
+    service: webapi

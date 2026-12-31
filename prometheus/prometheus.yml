@@ -2,10 +2,17 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: prometheus
+  - job_name: infra
     static_configs:
       - targets: ["localhost:9090"]
-  # RabbitMQ built-in metrics plugin (enable: rabbitmq-plugins enable rabbitmq_prometheus)
-  - job_name: rabbitmq
-    static_configs:
+        labels: { app: infra, service: prometheus }
+      # RabbitMQ built-in metrics (rabbitmq_prometheus plugin, enabled in the management image)
       - targets: ["rabbitmq:15692"]
+        labels: { app: infra, service: rabbitmq }
+
+  # Every application adds ONE file in prometheus/targets/ (see README).
+  # Each target must carry an `app` label; Grafana dashboards filter on it.
+  # Prometheus picks new/changed files up automatically, no restart needed.
+  - job_name: apps
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/*.yml"]
