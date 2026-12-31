@@ -33,4 +33,6 @@ The `postgres-backup` container dumps **every database** (one custom-format `.du
 Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
 
 ## Ollama
+Keep-alive -1 keeps models loaded; parallelism 1 (from StreamCircle). StreamCircle uses `qwen3:1.7b`: `docker exec infra-ollama ollama pull qwen3:1.7b`.
+
 `infra-ollama` (pinned `ollama/ollama:0.40.26`) serves LLMs on the `infra-net` network at `http://infra-ollama:11434`. Models are stored in volume `ollama_data`. Pull a model: `docker exec infra-ollama ollama pull <model>`. CPU only by default; for an NVIDIA GPU add a `deploy.resources.reservations.devices` entry.
