@@ -48,7 +48,7 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
-    networks: [infra-net]
+    networks: [infra-net, monitoring]
 
   grafana:
     image: grafana/grafana:latest
@@ -61,13 +61,17 @@ services:
       - "${GRAFANA_PORT:-3000}:3000"
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on: [prometheus]
-    networks: [infra-net]
+    networks: [monitoring]
 
 networks:
   infra-net:
     # Fixed name so other projects can join it as an external network.
     name: ${INFRA_NETWORK_NAME:-infra-net}
+  # Monitoring only: Prometheus and Grafana. Apps do not join this.
+  monitoring:
+    name: ${MONITORING_NETWORK_NAME:-infra-monitoring}
 
 volumes:
   postgres_data:
