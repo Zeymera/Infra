@@ -23,3 +23,7 @@ Other projects join it instead of running their own Postgres/RabbitMQ:
 
 Hostnames: `infra-postgres`, `infra-rabbitmq`, `infra-prometheus`, `infra-grafana`.
 Start Infra first (it creates the network).
+
+## Networks
+- `infra-net`: Postgres and RabbitMQ (apps join this one).
+- `infra-monitoring`: Prometheus and Grafana. Prometheus is also on `infra-net` to scrape; Grafana is auto-provisioned with a Prometheus data source.
