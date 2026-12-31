@@ -2,7 +2,7 @@ name: infra
 
 services:
   postgres:
-    image: postgres:18.4-trixie
+    image: postgres:19.0-trixie
     container_name: infra-postgres
     restart: unless-stopped
     environment:

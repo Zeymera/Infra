@@ -1,4 +1,4 @@
-FROM postgres:18.4-trixie
+FROM postgres:19.0-trixie
 RUN apt-get update \
  && apt-get install -y --no-install-recommends cron awscli ca-certificates tzdata \
  && rm -rf /var/lib/apt/lists/*
