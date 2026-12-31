@@ -29,5 +29,5 @@ Start Infra first (it creates the network).
 - `infra-monitoring`: Prometheus and Grafana. Prometheus is also on `infra-net` to scrape; Grafana is auto-provisioned with a Prometheus data source.
 
 ## Backups
-The `postgres-backup` container dumps **every database** (one custom-format `.dump` each, plus roles in `globals.sql.gz`) on `BACKUP_CRON` (default 02:00), keeps `LOCAL_RETENTION_DAYS` of local copies in volume `backup_data`, and uploads to Cloudflare R2 when `R2_BACKUP_*` is set. New databases are picked up automatically.
+The `postgres-backup` container dumps **every database** (one custom-format `.dump` each, plus roles in `globals.sql.gz`) on `BACKUP_CRON` (default 02:00) and uploads them to Cloudflare R2 (`R2_BACKUP_*` required; the container refuses to run backups without them). Local copies are deleted after a successful upload unless `LOCAL_RETENTION_DAYS` > 0; a failed upload keeps the local copy. New databases are picked up automatically.
 Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
