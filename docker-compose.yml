@@ -9,15 +9,42 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      STREAMCIRCLE_DB_PASSWORD: ${STREAMCIRCLE_DB_PASSWORD:-}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres/create-app-databases.sh:/docker-entrypoint-initdb.d/10-create-app-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks: [infra-net]
+
+  postgres-backup:
+    build: ./backup
+    container_name: infra-postgres-backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_CRON: ${BACKUP_CRON:-0 2 * * *}
+      BACKUP_ON_START: ${BACKUP_ON_START:-false}
+      LOCAL_RETENTION_DAYS: ${LOCAL_RETENTION_DAYS:-7}
+      R2_BUCKET: ${R2_BACKUP_BUCKET:-}
+      R2_ENDPOINT: ${R2_BACKUP_ENDPOINT:-}
+      R2_SUBFOLDER: ${R2_BACKUP_SUBFOLDER:-infra}
+      AWS_ACCESS_KEY_ID: ${R2_BACKUP_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${R2_BACKUP_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: auto
+    volumes:
+      - backup_data:/backups
     networks: [infra-net]
 
   rabbitmq:
@@ -78,3 +105,4 @@ volumes:
   rabbitmq_data:
   prometheus_data:
   grafana_data:
+  backup_data:
