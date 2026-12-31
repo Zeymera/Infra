@@ -46,7 +46,7 @@ services:
     networks: [infra-net]
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    image: rabbitmq:4.4.2-management
     container_name: infra-rabbitmq
     restart: unless-stopped
     environment:
