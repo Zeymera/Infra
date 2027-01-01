@@ -24,13 +24,12 @@ jobs:
       R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
       R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
       # Variables
-      SSH_HOST: ${{ vars.SSH_HOST }}
-      SSH_USER: ${{ vars.SSH_USER }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
       SSH_PORT: ${{ vars.SSH_PORT }}
-      POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
       POSTGRES_NETWORK: ${{ vars.POSTGRES_NETWORK }}
       RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}
-      DATABASE_NETWORK: ${{ vars.DATABASE_NETWORK }}
       POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
       R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
       R2_BACKUP_ENDPOINT: ${{ vars.R2_BACKUP_ENDPOINT }}
