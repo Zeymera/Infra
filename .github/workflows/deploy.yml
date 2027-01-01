@@ -26,6 +26,10 @@ jobs:
       # Variables
       SSH_HOST: ${{ vars.SSH_HOST }}
       SSH_USER: ${{ vars.SSH_USER }}
+      SSH_PORT: ${{ vars.SSH_PORT }}
+      POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+      POSTGRES_NETWORK: ${{ vars.POSTGRES_NETWORK }}
+      RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}
       DATABASE_NETWORK: ${{ vars.DATABASE_NETWORK }}
       POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
       R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
@@ -50,11 +54,12 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts
           cat > ~/.ssh/config <<CFG
           Host infra-server
             HostName $SSH_HOST
             User $SSH_USER
+            Port ${SSH_PORT:-22}
             IdentityFile ~/.ssh/id_deploy
             StrictHostKeyChecking yes
           CFG
@@ -63,12 +68,12 @@ jobs:
       - name: Build .env
         run: |
           {
-            echo "INFRA_NETWORK_NAME='${DATABASE_NETWORK:-infra-net}'"
-            echo "POSTGRES_USER='postgres'"
+            echo "INFRA_NETWORK_NAME='${POSTGRES_NETWORK:-infra-net}'"
+            echo "POSTGRES_USER='${POSTGRES_USER:-postgres}'"
             echo "POSTGRES_PASSWORD='$POSTGRES_PASSWORD'"
             echo "POSTGRES_DB='postgres'"
             echo "POSTGRES_PORT='${POSTGRES_PORT:-5432}'"
-            echo "RABBITMQ_USER='rabbit'"
+            echo "RABBITMQ_USER='${RABBITMQ_USER:-rabbit}'"
             echo "RABBITMQ_PASSWORD='$RABBITMQ_PASSWORD'"
             echo "GRAFANA_ADMIN_USER='admin'"
             echo "GRAFANA_ADMIN_PASSWORD='$GRAFANA_ADMIN_PASSWORD'"
