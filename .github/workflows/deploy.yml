@@ -1,0 +1,105 @@
+name: Deploy Infra
+
+# Manual start: GitHub -> Actions -> "Deploy Infra" -> Run workflow.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-infra
+  cancel-in-progress: false
+
+env:
+  DEPLOY_DIR: /opt/infra
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Secrets
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+      GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+      R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      # Variables
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_USER: ${{ vars.SSH_USER }}
+      DATABASE_NETWORK: ${{ vars.DATABASE_NETWORK }}
+      POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
+      R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
+      R2_BACKUP_ENDPOINT: ${{ vars.R2_BACKUP_ENDPOINT }}
+      R2_BACKUP_SUBFOLDER: ${{ vars.R2_BACKUP_SUBFOLDER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secrets and variables
+        run: |
+          missing=""
+          for v in SSH_PRIVATE_KEY POSTGRES_PASSWORD RABBITMQ_PASSWORD GRAFANA_ADMIN_PASSWORD \
+                   R2_BACKUP_ACCESS_KEY_ID R2_BACKUP_SECRET_ACCESS_KEY \
+                   SSH_HOST SSH_USER R2_BACKUP_BUCKET R2_BACKUP_ENDPOINT; do
+            eval "val=\${$v}"
+            [ -n "$val" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing secrets/variables:$missing"; exit 1; fi
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CFG
+          Host infra-server
+            HostName $SSH_HOST
+            User $SSH_USER
+            IdentityFile ~/.ssh/id_deploy
+            StrictHostKeyChecking yes
+          CFG
+          sed -i 's/^          //' ~/.ssh/config
+
+      - name: Build .env
+        run: |
+          {
+            echo "INFRA_NETWORK_NAME='${DATABASE_NETWORK:-infra-net}'"
+            echo "POSTGRES_USER='postgres'"
+            echo "POSTGRES_PASSWORD='$POSTGRES_PASSWORD'"
+            echo "POSTGRES_DB='postgres'"
+            echo "POSTGRES_PORT='${POSTGRES_PORT:-5432}'"
+            echo "RABBITMQ_USER='rabbit'"
+            echo "RABBITMQ_PASSWORD='$RABBITMQ_PASSWORD'"
+            echo "GRAFANA_ADMIN_USER='admin'"
+            echo "GRAFANA_ADMIN_PASSWORD='$GRAFANA_ADMIN_PASSWORD'"
+            echo "R2_BACKUP_BUCKET='$R2_BACKUP_BUCKET'"
+            echo "R2_BACKUP_ENDPOINT='$R2_BACKUP_ENDPOINT'"
+            echo "R2_BACKUP_SUBFOLDER='${R2_BACKUP_SUBFOLDER:-infra}'"
+            echo "R2_BACKUP_ACCESS_KEY_ID='$R2_BACKUP_ACCESS_KEY_ID'"
+            echo "R2_BACKUP_SECRET_ACCESS_KEY='$R2_BACKUP_SECRET_ACCESS_KEY'"
+          } > "$RUNNER_TEMP/infra.env"
+
+      - name: Validate compose
+        run: docker compose --env-file "$RUNNER_TEMP/infra.env" --profile backup config -q
+
+      - name: Copy files to server
+        run: |
+          ssh infra-server "mkdir -p $DEPLOY_DIR"
+          rsync -az --delete --exclude '.git' --exclude '.github' --exclude '.env' \
+            ./ "infra-server:$DEPLOY_DIR/"
+          scp "$RUNNER_TEMP/infra.env" "infra-server:$DEPLOY_DIR/.env"
+          ssh infra-server "chmod 600 $DEPLOY_DIR/.env"
+
+      - name: Deploy
+        run: |
+          ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile backup build postgres-backup && docker compose --env-file .env up -d --build --remove-orphans --wait"
+
+      - name: Install hourly backup cron
+        run: ssh infra-server "cd $DEPLOY_DIR && sh scripts/install-backup-cron.sh"
+
+      - name: Show status
+        run: ssh infra-server "cd $DEPLOY_DIR && docker compose ps"
+
+      - name: Remove secrets from runner
+        if: always()
+        run: rm -f ~/.ssh/id_deploy "$RUNNER_TEMP/infra.env"

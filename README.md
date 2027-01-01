@@ -28,9 +28,6 @@ Start Infra first (it creates the network).
 - `infra-net`: Postgres and RabbitMQ (apps join this one).
 - `infra-monitoring`: Prometheus and Grafana. Prometheus is also on `infra-net` to scrape; Grafana is auto-provisioned with a Prometheus data source.
 
-## Backups
-The `postgres-backup` container dumps **every database** (one custom-format `.dump` each, plus roles in `globals.sql.gz`) on `BACKUP_CRON` (default 02:00) and uploads them to Cloudflare R2 (`R2_BACKUP_*` required; the container refuses to run backups without them). Local copies are deleted after a successful upload unless `LOCAL_RETENTION_DAYS` > 0; a failed upload keeps the local copy. New databases are picked up automatically.
-Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
 
 ## Ollama
 Keep-alive -1 keeps models loaded; parallelism 1 (from StreamCircle). StreamCircle uses `qwen3:1.7b`: `docker exec infra-ollama ollama pull qwen3:1.7b`.
@@ -42,3 +39,13 @@ Apps are separated by an **`app` label**, not by separate instances.
 1. **Metrics:** add `prometheus/targets/<app>.yml` (see `example.yml.disabled`) with `labels: { app: <name>, service: <svc> }`. The target must be reachable on `infra-net`. Prometheus reloads it automatically.
 2. **Dashboards:** put JSON in `grafana/dashboards/<app>/`; each sub-folder becomes a Grafana folder. Filter panels with the `$app` variable / `{app="<name>"}` (see `grafana/dashboards/infra/apps-overview.json`).
 3. Restrict people per app with Grafana teams and folder permissions (UI).
+
+## Backups (hourly job, not an always-on container)
+`postgres-backup` is a run-once container (compose profile `backup`). Host cron starts it every hour (`scripts/install-backup-cron.sh`, also run by the deploy workflow), it exits when done, so nothing idles in between.
+For **every database** it writes `s3://<bucket>/<R2_BACKUP_SUBFOLDER>/<db>/<db>_<YYYYMMDD_HH>.dump` (UTC hour, custom format) plus roles in `<subfolder>/_globals/`. A file that already exists on R2 is skipped, and a new database gets its own folder on its first run. R2 settings are required. Keep old backups in check with an R2 lifecycle rule (e.g. delete after N days).
+Manual run: `docker compose --profile backup run --rm postgres-backup`. Log: `/var/log/infra-backup.log`.
+Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
+
+## Deploy (GitHub Actions)
+Actions -> **Deploy Infra** -> Run workflow. It copies the repo to `/opt/infra` on the server over SSH, writes `.env` from secrets/variables, runs `docker compose up -d --build --wait`, and installs the hourly backup cron.
+Secrets: `SSH_PRIVATE_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. Variables: `SSH_HOST`, `SSH_USER`, `DATABASE_NETWORK`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_BACKUP_SUBFOLDER`. Avoid `'` in passwords (values are single-quoted in `.env`).

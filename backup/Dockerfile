@@ -1,7 +1,7 @@
 FROM postgres:19.0-trixie
 RUN apt-get update \
- && apt-get install -y --no-install-recommends cron awscli ca-certificates tzdata \
+ && apt-get install -y --no-install-recommends awscli ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-COPY backup.sh entrypoint.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/entrypoint.sh
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+COPY backup.sh /usr/local/bin/backup.sh
+RUN chmod +x /usr/local/bin/backup.sh
+ENTRYPOINT ["/usr/local/bin/backup.sh"]
