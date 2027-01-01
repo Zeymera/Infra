@@ -48,4 +48,4 @@ Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
 
 ## Deploy (GitHub Actions)
 Actions -> **Deploy Infra** -> Run workflow. It copies the repo to `/opt/infra` on the server over SSH, writes `.env` from secrets/variables, runs `docker compose up -d --build --wait`, and installs the hourly backup cron.
-Secrets: `SSH_PRIVATE_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. Variables: `SSH_HOST`, `SSH_USER`, `DATABASE_NETWORK`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_BACKUP_SUBFOLDER`. Avoid `'` in passwords (values are single-quoted in `.env`).
+Secrets: `SSH_PRIVATE_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. Variables: `SSH_HOST`, `SSH_USER`, `DATABASE_NETWORK`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_BACKUP_SUBFOLDER`, `R2_DEFAULT_REGION` (default `auto`). Avoid `'` in passwords (values are single-quoted in `.env`).

@@ -11,6 +11,7 @@ if [ -z "${R2_BUCKET:-}" ] || [ -z "${R2_ENDPOINT:-}" ]; then
 fi
 
 export PGHOST PGPORT PGUSER PGPASSWORD
+export AWS_ACCESS_KEY_ID="${R2_ACCESS_KEY_ID:-}" AWS_SECRET_ACCESS_KEY="${R2_SECRET_ACCESS_KEY:-}" AWS_DEFAULT_REGION="${R2_DEFAULT_REGION:-auto}"
 STAMP=$(date -u +%Y%m%d_%H)
 PREFIX="${R2_SUBFOLDER:-infra}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
