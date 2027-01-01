@@ -48,7 +48,7 @@ Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
 
 ## Deploy (GitHub Actions)
 Actions -> **Deploy Infra** -> Run workflow. It copies the repo to `/opt/infra` on the server over SSH, writes `.env` from secrets/variables, runs `docker compose up -d --build --wait`, and installs the hourly backup cron.
-Secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. Variables: `SSH_PORT`, `INFRA_NETWORK_NAME`, `MONITORING_NETWORK_NAME`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_DEFAULT_REGION` (default `auto`). Avoid `'` in passwords (values are single-quoted in `.env`).
+Secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. Variables: `SSH_PORT`, `INFRA_NETWORK_NAME`, `MONITORING_NETWORK_NAME`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_DEFAULT_REGION` (default `auto`), `GRAFANA_APP_URL` (public Grafana URL, default `http://localhost:3000`). Avoid `'` in passwords (values are single-quoted in `.env`).
 
 ## Published ports
 All host ports bind to `127.0.0.1` (not public). Apps use the container ports over `infra-net`. For admin access use an SSH tunnel, e.g. `ssh -L 3000:127.0.0.1:3000 root@<server>` for Grafana, or put a reverse proxy with TLS in front. If the host port is taken (e.g. an old Postgres on 5432), change `POSTGRES_PORT`.
