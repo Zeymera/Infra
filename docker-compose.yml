@@ -16,6 +16,7 @@ services:
     <<: *service
     image: postgres:19.0-trixie
     container_name: infra-postgres
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -24,6 +25,7 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
@@ -49,6 +51,29 @@ services:
       R2_DEFAULT_REGION: ${R2_DEFAULT_REGION:-auto}
     tmpfs:
       - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [infra-net]
+
+  # Run-once job: creates the application database and its app/migrator roles (idempotent).
+  postgres-provision:
+    image: postgres:19.0-trixie
+    container_name: infra-postgres-provision
+    profiles: [provision]
+    restart: "no"
+    entrypoint: ["bash", "/provision.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DATABASE_NAME: ${APP_DATABASE_NAME:-}
+      APP_DATABASE_USER: ${APP_DATABASE_USER:-}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:-}
+      APP_DATABASE_MIGRATOR_USER: ${APP_DATABASE_MIGRATOR_USER:-}
+      APP_DATABASE_MIGRATOR_PASSWORD: ${APP_DATABASE_MIGRATOR_PASSWORD:-}
+    volumes:
+      - ./postgres/provision-app-database.sh:/provision.sh:ro
     depends_on:
       postgres:
         condition: service_healthy
