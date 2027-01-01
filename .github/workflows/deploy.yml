@@ -28,7 +28,8 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSH_PORT: ${{ vars.SSH_PORT }}
       POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-      POSTGRES_NETWORK: ${{ vars.POSTGRES_NETWORK }}
+      INFRA_NETWORK_NAME: ${{ vars.INFRA_NETWORK_NAME }}
+      MONITORING_NETWORK_NAME: ${{ vars.MONITORING_NETWORK_NAME }}
       RABBITMQ_USER: ${{ vars.RABBITMQ_USER }}
       POSTGRES_PORT: ${{ vars.POSTGRES_PORT }}
       R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
@@ -67,7 +68,8 @@ jobs:
       - name: Build .env
         run: |
           {
-            echo "INFRA_NETWORK_NAME='${POSTGRES_NETWORK:-infra-net}'"
+            echo "INFRA_NETWORK_NAME='${INFRA_NETWORK_NAME:-infra-net}'"
+            echo "MONITORING_NETWORK_NAME='${MONITORING_NETWORK_NAME:-infra-monitoring}'"
             echo "POSTGRES_USER='${POSTGRES_USER:-postgres}'"
             echo "POSTGRES_PASSWORD='$POSTGRES_PASSWORD'"
             echo "POSTGRES_DB='postgres'"
