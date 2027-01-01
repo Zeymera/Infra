@@ -42,10 +42,10 @@ Apps are separated by an **`app` label**, not by separate instances.
 
 ## Backups (hourly job, not an always-on container)
 `postgres-backup` is a run-once container (compose profile `backup`). Host cron starts it every hour (`scripts/install-backup-cron.sh`, also run by the deploy workflow), it exits when done, so nothing idles in between.
-For **every database** it writes `s3://<bucket>/<R2_BACKUP_SUBFOLDER>/<db>/<db>_<YYYYMMDD_HH>.dump` (UTC hour, custom format) plus roles in `<subfolder>/_globals/`. A file that already exists on R2 is skipped, and a new database gets its own folder on its first run. R2 settings are required. Keep old backups in check with an R2 lifecycle rule (e.g. delete after N days).
+For **every database** it writes `s3://<bucket>/<db>/<db>_<YYYYMMDD_HH>.dump` (UTC hour, custom format) plus roles in `_globals/`. A file that already exists on R2 is skipped, and a new database gets its own folder on its first run. R2 settings are required. Keep old backups in check with an R2 lifecycle rule (e.g. delete after N days).
 Manual run: `docker compose --profile backup run --rm postgres-backup`. Log: `/var/log/infra-backup.log`.
 Restore: `pg_restore -U postgres -d <db> --clean --if-exists <file>.dump`
 
 ## Deploy (GitHub Actions)
 Actions -> **Deploy Infra** -> Run workflow. It copies the repo to `/opt/infra` on the server over SSH, writes `.env` from secrets/variables, runs `docker compose up -d --build --wait`, and installs the hourly backup cron.
-Secrets: `SSH_PRIVATE_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. Variables: `SSH_HOST`, `SSH_USER`, `DATABASE_NETWORK`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_BACKUP_SUBFOLDER`, `R2_DEFAULT_REGION` (default `auto`). Avoid `'` in passwords (values are single-quoted in `.env`).
+Secrets: `SSH_PRIVATE_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. Variables: `SSH_HOST`, `SSH_USER`, `DATABASE_NETWORK`, `POSTGRES_PORT`, `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT`, `R2_DEFAULT_REGION` (default `auto`). Avoid `'` in passwords (values are single-quoted in `.env`).
