@@ -52,3 +52,7 @@ Secrets: `SSH_PRIVATE_KEY`, `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GRAFANA_A
 
 ## Published ports
 All host ports bind to `127.0.0.1` (not public). Apps use the container ports over `infra-net`. For admin access use an SSH tunnel, e.g. `ssh -L 3000:127.0.0.1:3000 root@<server>` for Grafana, or put a reverse proxy with TLS in front. If the host port is taken (e.g. an old Postgres on 5432), change `POSTGRES_PORT`.
+
+## Migrating an existing Postgres container into Infra
+`bash scripts/migrate-postgres.sh <source-container> [target-container]` (target defaults to `infra-postgres`) copies **all roles (with password hashes) and all databases** from another Postgres container, then compares row counts per table. Example: `bash scripts/migrate-postgres.sh sc_postgres`.
+The source is only read. Stop the apps writing to it first. Databases that already exist on the target are skipped, so the script can be re-run safely. Afterwards point each app at `infra-postgres:5432` on `infra-net` and retire the old container.

@@ -1,15 +1,26 @@
 name: infra
 
+# Shared infrastructure: Postgres, RabbitMQ, Prometheus, Grafana, Ollama.
+# Published ports bind to 127.0.0.1 only: apps reach services over the infra-net
+# network, admins use an SSH tunnel.
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "50m", max-file: "3" }
+
 services:
+  # --- Data -----------------------------------------------------------------
   postgres:
+    <<: *service
     image: postgres:19.0-trixie
     container_name: infra-postgres
-    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-    ports:   # localhost only; apps reach services over infra-net, admins use an SSH tunnel
+    ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
@@ -20,14 +31,12 @@ services:
       retries: 5
     networks: [infra-net]
 
+  # Run-once job, started hourly by host cron (scripts/install-backup-cron.sh).
   postgres-backup:
     build: ./backup
     container_name: infra-postgres-backup
+    profiles: [backup]
     restart: "no"
-    profiles: [backup]   # not started by `up`; run hourly by cron (scripts/install-backup-cron.sh)
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       PGHOST: postgres
       PGPORT: 5432
@@ -40,16 +49,20 @@ services:
       R2_DEFAULT_REGION: ${R2_DEFAULT_REGION:-auto}
     tmpfs:
       - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks: [infra-net]
 
+  # --- Messaging ------------------------------------------------------------
   rabbitmq:
+    <<: *service
     image: rabbitmq:4.4.2-management
     container_name: infra-rabbitmq
-    restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-    ports:   # localhost only; apps reach services over infra-net, admins use an SSH tunnel
+    ports:
       - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
       - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
     volumes:
@@ -61,42 +74,56 @@ services:
       retries: 5
     networks: [infra-net]
 
+  # --- Monitoring -----------------------------------------------------------
   prometheus:
+    <<: *service
     image: prom/prometheus:latest
     container_name: infra-prometheus
-    restart: unless-stopped
-    ports:   # localhost only; apps reach services over infra-net, admins use an SSH tunnel
+    ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/targets:/etc/prometheus/targets:ro
       - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks: [infra-net, monitoring]
 
   grafana:
+    <<: *service
     image: grafana/grafana:latest
     container_name: infra-grafana
-    restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-    ports:   # localhost only; apps reach services over infra-net, admins use an SSH tunnel
+    ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
-    depends_on: [prometheus]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      prometheus:
+        condition: service_healthy
     networks: [monitoring]
 
+  # --- AI -------------------------------------------------------------------
   ollama:
+    <<: *service
     image: ollama/ollama:0.40.26
     container_name: infra-ollama
     environment:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}
       OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
-    restart: unless-stopped
-    ports:   # localhost only; apps reach services over infra-net, admins use an SSH tunnel
+    ports:
       - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama_data:/root/.ollama
@@ -108,16 +135,16 @@ services:
     networks: [infra-net]
 
 networks:
+  # Fixed name so other projects can join it as an external network.
   infra-net:
-    # Fixed name so other projects can join it as an external network.
     name: ${INFRA_NETWORK_NAME:-infra-net}
-  # Monitoring only: Prometheus and Grafana. Apps do not join this.
+  # Prometheus and Grafana only; apps do not join this.
   monitoring:
     name: ${MONITORING_NETWORK_NAME:-infra-monitoring}
 
 volumes:
-  ollama_data:
   postgres_data:
   rabbitmq_data:
   prometheus_data:
   grafana_data:
+  ollama_data:
