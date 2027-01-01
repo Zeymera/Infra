@@ -56,10 +56,3 @@ All host ports bind to `127.0.0.1` (not public). Apps use the container ports ov
 ## Migrating an existing Postgres container into Infra
 `bash scripts/migrate-postgres.sh <source-container> [target-container]` (target defaults to `infra-postgres`) copies **all roles (with password hashes) and all databases** from another Postgres container, then compares row counts per table. Example: `bash scripts/migrate-postgres.sh sc_postgres`.
 The source is only read. Stop the apps writing to it first. Databases that already exist on the target are skipped, so the script can be re-run safely. Afterwards point each app at `infra-postgres:5432` on `infra-net` and retire the old container.
-
-## Application database and users
-The deploy runs `postgres-provision` (idempotent) which creates `APP_DATABASE_NAME` with two non-superuser roles:
-- `APP_DATABASE_MIGRATOR_USER`: owns the database and its schema, so it can run DML and DDL (migrations).
-- `APP_DATABASE_USER`: read/write data only (SELECT/INSERT/UPDATE/DELETE, sequences), no DDL. Tables the migrator creates later are granted to it automatically.
-
-Both users can connect **only** to `APP_DATABASE_NAME`: `scripts/render-pg-hba.sh` writes a `pg_hba.conf` (mounted into Postgres) that rejects them for every other database, while all other roles keep normal access. Variables: `APP_DATABASE_NAME`, `APP_DATABASE_USER`, `APP_DATABASE_MIGRATOR_USER`. Secrets: `APP_DATABASE_PASSWORD`, `APP_DATABASE_MIGRATOR_PASSWORD`. Manual run: `docker compose --profile provision run --rm postgres-provision`. Names must be lowercase `a-z 0-9 _`.
