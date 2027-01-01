@@ -1,0 +1,7 @@
+# BilliardIQ server metrics (OpenTelemetry Prometheus listener, internal to infra-net only).
+# The hostname is the network alias set in BilliardIQ docker-compose.prod.yml.
+# The port must match Metrics__PrometheusPort of the app (default 9464).
+- targets: ["billiardiq-webapp:9464"]
+  labels:
+    app: billiardiq
+    service: webapp
