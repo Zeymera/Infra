@@ -90,6 +90,14 @@ jobs:
           scp "$RUNNER_TEMP/infra.env" "infra-server:$DEPLOY_DIR/.env"
           ssh infra-server "chmod 600 $DEPLOY_DIR/.env"
 
+      - name: Free disk space (images and build cache only, never volumes)
+        run: |
+          ssh infra-server 'df -h / | tail -1
+            docker container prune -f
+            docker image prune -af
+            docker builder prune -af
+            df -h / | tail -1'
+
       - name: Deploy
         run: |
           ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile backup build postgres-backup && docker compose --env-file .env up -d --build --remove-orphans --wait"
