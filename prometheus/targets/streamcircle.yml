@@ -1,0 +1,14 @@
+# StreamCircle metrics (OpenTelemetry Prometheus listener on :9464, internal to infra-net only).
+# Hostnames are network aliases set in the StreamCircle docker-compose.yml.
+- targets: ["streamcircle-webapi:9464"]
+  labels:
+    app: streamcircle
+    service: webapi
+- targets: ["streamcircle-webapp:9464"]
+  labels:
+    app: streamcircle
+    service: webapp
+- targets: ["streamcircle-gateway:9464"]
+  labels:
+    app: streamcircle
+    service: gateway

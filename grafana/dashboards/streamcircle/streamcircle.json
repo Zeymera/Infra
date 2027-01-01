@@ -1,0 +1,60 @@
+{
+  "uid": "streamcircle-overview",
+  "title": "StreamCircle overview",
+  "tags": ["streamcircle"],
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "app",
+        "label": "App",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": { "query": "label_values(up, app)", "refId": "app" },
+        "current": { "text": "streamcircle", "value": "streamcircle" },
+        "includeAll": false,
+        "multi": false,
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Services up",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+      "targets": [ { "refId": "A", "expr": "sum(up{app=~\"$app\"})" } ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Request rate by service",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 18, "h": 8 },
+      "targets": [ { "refId": "A", "expr": "sum by (service) (rate(http_server_request_duration_seconds_count{app=~\"$app\"}[5m]))", "legendFormat": "{{service}}" } ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "5xx rate by service",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [ { "refId": "A", "expr": "sum by (service) (rate(http_server_request_duration_seconds_count{app=~\"$app\",http_response_status_code=~\"5..\"}[5m]))", "legendFormat": "{{service}}" } ]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "p95 request latency",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [ { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_server_request_duration_seconds_bucket{app=~\"$app\"}[5m])))", "legendFormat": "{{service}}" } ]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Process memory (working set)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "targets": [ { "refId": "A", "expr": "process_runtime_dotnet_gc_heap_size_bytes{app=~\"$app\"} or dotnet_process_memory_working_set_bytes{app=~\"$app\"}", "legendFormat": "{{service}}" } ]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Thread pool queue length",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "targets": [ { "refId": "A", "expr": "dotnet_thread_pool_queue_length{app=~\"$app\"}", "legendFormat": "{{service}}" } ]
+    }
+  ]
+}
