@@ -9,12 +9,6 @@ receivers:
     collection_interval: 60s
     tls:
       insecure: true
-    # Optional metrics that are off by default
-    metrics:
-      postgresql.sequential_scans: { enabled: true }
-      postgresql.blks_hit: { enabled: true }
-      postgresql.blks_read: { enabled: true }
-      postgresql.deadlocks: { enabled: true }
   rabbitmq:
     endpoint: http://infra-rabbitmq:15672
     username: ${env:RABBITMQ_MONITOR_USER}
