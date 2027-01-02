@@ -212,7 +212,8 @@ services:
       Gateway__HttpPort: ${GATEWAY_CONTAINER_HTTP_PORT:-}
       Gateway__HttpsPort: ${GATEWAY_CONTAINER_HTTPS_PORT:-}
       # Listening port of every product (org variables). The route files refer to them as placeholders; the syntax is set by the Gateway repo.
-      STREAMCIRCLE_PORT: ${STREAMCIRCLE_PORT:-}
+      STREAMCIRCLE_WEBAPI_PORT: ${STREAMCIRCLE_WEBAPI_PORT:-}
+      STREAMCIRCLE_WEBAPP_PORT: ${STREAMCIRCLE_WEBAPP_PORT:-}      
       BILLIARDIQ_PORT: ${BILLIARDIQ_PORT:-}
       AERO_FLIGHT_PORT: ${AERO_FLIGHT_PORT:-}
       AERO_FIDS_PORT: ${AERO_FIDS_PORT:-}

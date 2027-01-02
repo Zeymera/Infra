@@ -48,7 +48,8 @@ jobs:
       R2_BACKUP_ENDPOINT: ${{ vars.R2_BACKUP_ENDPOINT }}
       R2_DEFAULT_REGION: ${{ vars.R2_DEFAULT_REGION }}
       # Listening port of each product (org variables); the gateway and Grafana read them from .env
-      STREAMCIRCLE_PORT: ${{ vars.STREAMCIRCLE_PORT }}
+      STREAMCIRCLE_WEBAPI_PORT: ${{ vars.STREAMCIRCLE_WEBAPI_PORT }}
+      STREAMCIRCLE_WEBAPP_PORT: ${{ vars.STREAMCIRCLE_WEBAPP_PORT }}
       BILLIARDIQ_PORT: ${{ vars.BILLIARDIQ_PORT }}
       AERO_FLIGHT_PORT: ${{ vars.AERO_FLIGHT_PORT }}
       AERO_FIDS_PORT: ${{ vars.AERO_FIDS_PORT }}
