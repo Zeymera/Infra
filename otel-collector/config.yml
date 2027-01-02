@@ -15,6 +15,17 @@ processors:
     check_interval: 1s
     limit_mib: 384
     spike_limit_mib: 96
+  # Npgsql puts the connection string (host, database, user; no password) in this metric attribute.
+  # It is removed from every metric of every project, so it never reaches Prometheus.
+  transform/drop_sensitive:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - delete_key(attributes, "db.client.connection.pool.name")
+      - context: resource
+        statements:
+          - delete_key(attributes, "db.client.connection.pool.name")
   # Traces: keep only slow requests (longer than 500 ms). The collector waits until a trace is
   # complete (decision_wait), then keeps it or drops it. Needs a single collector instance, which is the case here.
   tail_sampling:
@@ -59,5 +70,5 @@ service:
       exporters: [otlp/tempo]
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
+      processors: [memory_limiter, transform/drop_sensitive, batch]
       exporters: [prometheusremotewrite]
