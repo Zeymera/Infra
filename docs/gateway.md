@@ -2,8 +2,9 @@
 
 The gateway code lives in the Gateway repo (`D:/SourceCodes/Z&M/Gateway`, YARP). Its configuration contract is in that repo's README and
 `deploy/docker-compose.yml`. This file is the Infra side: how it runs, what the owner must create, and the order of the cut-over.
-Nothing here is deployed yet; the gateway service is on the compose profile `gateway`, so a normal **Deploy Infra** does not start it
-(it would fight over ports 80 and 443).
+The gateway service is on the compose profile `gateway`, so the main stack start does not include it. **Deploy Infra** has its own step
+"Start shared gateway", which runs when the three `GATEWAY_SECRET_*` secrets exist. It fails while `sc_gateway` still holds ports 80 and 443,
+so stop `sc_gateway` first (cut-over below).
 
 ## What runs
 

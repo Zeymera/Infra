@@ -139,6 +139,17 @@ jobs:
           printf '%s\n' "$POSTGRES_MONITOR_USER" "$POSTGRES_MONITOR_PASSWORD" "$RABBITMQ_MONITOR_USER" "$RABBITMQ_MONITOR_PASSWORD" \
             | ssh infra-server "cd $DEPLOY_DIR && bash scripts/provision-monitoring.sh"
 
+      # Starts the shared gateway (profile "gateway") when its three project secrets exist.
+      # It takes host ports 80 and 443, so the old StreamCircle gateway (sc_gateway) must be stopped first (docs/gateway.md);
+      # otherwise this step fails. The Infra stack above is already up at this point.
+      - name: Start shared gateway
+        run: |
+          if [ -z "$GATEWAY_SECRET_AERO" ] || [ -z "$GATEWAY_SECRET_STREAMCIRCLE" ] || [ -z "$GATEWAY_SECRET_BILLIARDIQ" ]; then
+            echo "Gateway secrets not set, skipping the gateway."
+            exit 0
+          fi
+          ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile gateway pull gateway && docker compose --env-file .env --profile gateway up -d --wait gateway"
+
       - name: Install hourly backup cron
         run: ssh infra-server "cd $DEPLOY_DIR && sh scripts/install-backup-cron.sh"
 
