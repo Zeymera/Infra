@@ -23,6 +23,11 @@ jobs:
       GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
       R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
       R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      # Optional: read-only monitoring accounts for the collector (PostgreSQL and RabbitMQ pulling)
+      POSTGRES_MONITOR_USER: ${{ secrets.POSTGRES_MONITOR_USER }}
+      POSTGRES_MONITOR_PASSWORD: ${{ secrets.POSTGRES_MONITOR_PASSWORD }}
+      RABBITMQ_MONITOR_USER: ${{ secrets.RABBITMQ_MONITOR_USER }}
+      RABBITMQ_MONITOR_PASSWORD: ${{ secrets.RABBITMQ_MONITOR_PASSWORD }}
       # Variables
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USER: ${{ secrets.SSH_USER }}
@@ -85,6 +90,15 @@ jobs:
             echo "R2_BACKUP_ACCESS_KEY_ID='$R2_BACKUP_ACCESS_KEY_ID'"
             echo "R2_BACKUP_SECRET_ACCESS_KEY='$R2_BACKUP_SECRET_ACCESS_KEY'"
             echo "R2_DEFAULT_REGION='${R2_DEFAULT_REGION:-auto}'"
+            if [ -n "$POSTGRES_MONITOR_USER" ] && [ -n "$POSTGRES_MONITOR_PASSWORD" ] && [ -n "$RABBITMQ_MONITOR_USER" ] && [ -n "$RABBITMQ_MONITOR_PASSWORD" ]; then
+              echo "OTEL_INFRA_PULL='infra-pull'"
+              echo "POSTGRES_MONITOR_USER='$POSTGRES_MONITOR_USER'"
+              echo "POSTGRES_MONITOR_PASSWORD='$POSTGRES_MONITOR_PASSWORD'"
+              echo "RABBITMQ_MONITOR_USER='$RABBITMQ_MONITOR_USER'"
+              echo "RABBITMQ_MONITOR_PASSWORD='$RABBITMQ_MONITOR_PASSWORD'"
+            else
+              echo "OTEL_INFRA_PULL='infra-pull-off'"
+            fi
           } > "$RUNNER_TEMP/infra.env"
 
       - name: Validate compose

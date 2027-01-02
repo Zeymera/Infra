@@ -1,0 +1,63 @@
+# OpenTelemetry Collector (contrib). Apps send ONLY OTLP to otel-collector:4317 (gRPC) or :4318 (HTTP)
+# on the infra-net network and never know the final receivers.
+#   logs    -> Loki        traces -> Tempo (slow requests only)        metrics -> Prometheus (remote write, with exemplars)
+# PostgreSQL and RabbitMQ pulling lives in infra-pull.yml, loaded on top of this file (see docker-compose.yml).
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 384
+    spike_limit_mib: 96
+  # Traces: keep only slow requests (longer than 500 ms). The collector waits until a trace is
+  # complete (decision_wait), then keeps it or drops it. Needs a single collector instance, which is the case here.
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 50000
+    policies:
+      - name: slower-than-500ms
+        type: latency
+        latency:
+          threshold_ms: 500
+  # Resource attributes from apps (service.name, service.namespace, deployment.environment.name) are kept unchanged.
+  batch:
+    send_batch_size: 8192
+    timeout: 5s
+
+exporters:
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+    # Resource attributes become metric labels (service_name, service_namespace, ...).
+    resource_to_telemetry_conversion:
+      enabled: true
+    # Exemplars (trace ids on metrics) are forwarded automatically.
+
+service:
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, tail_sampling, batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheusremotewrite]

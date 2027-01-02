@@ -1,0 +1,37 @@
+# Single-node Tempo. Traces arrive from the OpenTelemetry Collector over OTLP gRPC (tempo:4317).
+# Blocks older than 72 h are deleted by the compactor.
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+  log_level: warn
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+compactor:
+  compaction:
+    block_retention: 72h
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+
+overrides:
+  defaults:
+    global:
+      # Caps the size of one trace, so a runaway request cannot fill the disk.
+      max_bytes_per_trace: 5000000
+
+usage_report:
+  reporting_enabled: false

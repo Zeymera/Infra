@@ -29,6 +29,28 @@ Start Infra first (it creates the network).
 - `infra-monitoring`: Prometheus and Grafana. Prometheus is also on `infra-net` to scrape; Grafana is auto-provisioned with a Prometheus data source.
 
 
+## Observability (OpenTelemetry Collector, Loki, Tempo, Prometheus, Grafana)
+
+Apps send **only OpenTelemetry (OTLP)** to the collector and never know the final receivers:
+
+- Network: `infra-net` (name from `INFRA_NETWORK_NAME`), host name `otel-collector`.
+- OTLP gRPC `http://otel-collector:4317`, OTLP HTTP `http://otel-collector:4318`. Not published to the host or the internet.
+- App setting: `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317` (or `:4318` with `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`), and `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES=service.namespace=<app>,deployment.environment.name=production`.
+
+Routing: logs go to Loki, traces to Tempo, metrics to Prometheus (remote write, with exemplars). Grafana links them by the W3C trace id (32 hex characters): a log line opens its trace in Tempo, a trace opens its logs and metrics, and metric exemplars open the trace.
+
+- **Retention: 3 days** for Loki, Tempo and Prometheus. Prometheus also has a size cap (`PROMETHEUS_RETENTION_SIZE`, default 2GB). Loki limits ingest volume; Tempo limits trace size.
+- **Traces:** only requests slower than **500 ms** are kept (tail sampling in `otel-collector/config.yml`, `threshold_ms`). Fast requests are dropped, so their logs have a trace id that is not found in Tempo.
+- Grafana stays private (SSH tunnel or the configured `GRAFANA_APP_URL`); Loki, Tempo and the collector publish no ports.
+- Metrics from the collector carry the labels `service_name`, `service_namespace` (the app) and `deployment_environment_name`.
+
+### PostgreSQL and RabbitMQ metrics (optional)
+
+The collector pulls PostgreSQL and RabbitMQ metrics every 60 s with **read-only monitoring accounts**. Create them yourself and keep the passwords in org secrets `POSTGRES_MONITOR_USER`, `POSTGRES_MONITOR_PASSWORD`, `RABBITMQ_MONITOR_USER`, `RABBITMQ_MONITOR_PASSWORD`. When all four exist, the deploy enables `otel-collector/infra-pull.yml`; otherwise the pulling is off.
+
+- PostgreSQL: `CREATE ROLE <user> LOGIN PASSWORD '<password>'; GRANT pg_monitor TO <user>;`
+- RabbitMQ: create a user with the `monitoring` tag and no vhost permissions.
+
 ## Ollama
 Keep-alive -1 keeps models loaded; parallelism 1 (from StreamCircle). StreamCircle uses `qwen3:1.7b`: `docker exec infra-ollama ollama pull qwen3:1.7b`.
 

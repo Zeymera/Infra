@@ -1,0 +1,2 @@
+# Loaded when the monitoring credentials are not set (OTEL_INFRA_PULL=infra-pull-off): no PostgreSQL/RabbitMQ pulling.
+extensions: {}

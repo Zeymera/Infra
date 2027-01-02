@@ -1,0 +1,34 @@
+# Loaded on top of config.yml when all four monitoring credentials are set (OTEL_INFRA_PULL=infra-pull).
+# Pulls metrics from PostgreSQL and RabbitMQ every 60 s with read-only monitoring accounts.
+receivers:
+  postgresql:
+    endpoint: infra-postgres:5432
+    transport: tcp
+    username: ${env:POSTGRES_MONITOR_USER}
+    password: ${env:POSTGRES_MONITOR_PASSWORD}
+    collection_interval: 60s
+    tls:
+      insecure: true
+  rabbitmq:
+    endpoint: http://infra-rabbitmq:15672
+    username: ${env:RABBITMQ_MONITOR_USER}
+    password: ${env:RABBITMQ_MONITOR_PASSWORD}
+    collection_interval: 60s
+
+processors:
+  # Marks the pulled metrics as infra; app resource attributes are not touched.
+  resource/infra:
+    attributes:
+      - key: service.namespace
+        value: infra
+        action: insert
+      - key: deployment.environment.name
+        value: production
+        action: insert
+
+service:
+  pipelines:
+    metrics/infra:
+      receivers: [postgresql, rabbitmq]
+      processors: [memory_limiter, resource/infra, batch]
+      exporters: [prometheusremotewrite]
