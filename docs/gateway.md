@@ -24,12 +24,11 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 | monitor.zeymera.net | `infra-grafana:3000` (original Host kept) | none |
 | fids.zeymera.net | `aero-fids-web:8080` | `X-Aero-Gateway` |
 | flight.zeymera.net | `/flight/*` -> `aero-flight-api:8080`, rest -> `aero-flight-web:8080` | `X-Aero-Gateway` |
-| textparser.zeymera.net | `aero-textparser-api:8080` (service name still to be confirmed) | none |
+| textparser.zeymera.net | `aero-textparser-api:8080` | none |
 | scanner.zeymera.net | commented out (Scanner not deployed) -> 404 | |
 | any other host | 404, empty body | |
 
-`www.` of the StreamCircle domains redirects (301) to the host without `www`. The Aero aliases (`aero-*`) are being added to the Aero compose by the
-Aero agent; the upstream names can still change until its deploy files are committed.
+`www.` of the StreamCircle domains redirects (301) to the host without `www`. The Aero aliases (`aero-*`, port 8080) are set in the Aero compose (committed locally there; the parser compose service is `textparser-api`).
 
 ## What the owner creates (never in a committed file)
 
