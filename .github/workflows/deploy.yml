@@ -40,7 +40,6 @@ jobs:
       R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
       R2_BACKUP_ENDPOINT: ${{ vars.R2_BACKUP_ENDPOINT }}
       R2_DEFAULT_REGION: ${{ vars.R2_DEFAULT_REGION }}
-      GRAFANA_APP_URL: ${{ vars.GRAFANA_APP_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -84,7 +83,6 @@ jobs:
             echo "RABBITMQ_PASSWORD='$RABBITMQ_PASSWORD'"
             echo "GRAFANA_ADMIN_USER='admin'"
             echo "GRAFANA_ADMIN_PASSWORD='$GRAFANA_ADMIN_PASSWORD'"
-            echo "GRAFANA_APP_URL='${GRAFANA_APP_URL:-http://localhost:3000}'"
             echo "R2_BACKUP_BUCKET='$R2_BACKUP_BUCKET'"
             echo "R2_BACKUP_ENDPOINT='$R2_BACKUP_ENDPOINT'"
             echo "R2_BACKUP_ACCESS_KEY_ID='$R2_BACKUP_ACCESS_KEY_ID'"
