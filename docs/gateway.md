@@ -36,8 +36,9 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 1. **Three gateway secrets** (min 16 characters), as org secrets shared with the Infra repo:
    `GATEWAY_SECRET_AERO`, `GATEWAY_SECRET_STREAMCIRCLE`, `GATEWAY_SECRET_BILLIARDIQ`. Each must equal `Gateway__SharedSecret` of that project's services.
    The gateway refuses to start when one is missing. The Infra deploy writes them into the server's `.env` (same as the other secrets).
-2. **Image:** fixed in `docker-compose.yml` as `ghcr.io/zeymera/gateway:latest` (no variable). It is built from the Gateway repo (Dockerfile) and has not been
-   built or pushed yet. The server needs `docker login ghcr.io` once with a `read:packages` token if the image is private.
+2. **Image:** fixed in `docker-compose.yml` as `ghcr.io/zeymera/gateway:latest` (no variable). **Deploy Infra builds and pushes it itself**: it checks out the GitHub repo
+   `Zeymera/Gateway` (it must exist and be readable with the workflow token, for example public), builds its Dockerfile, pushes `:latest` and `:<commit>` to GHCR, and the server
+   pulls it with a short-lived login (removed again right after). No extra secret or variable is needed. Until `Zeymera/Gateway` exists on GitHub the build step fails.
 3. **Certificates** copied to `/etc/ssl/cloudflare` on the server (`scp`), group 1001 readable: the four existing ones, plus `zeymera.net.pem/.key`.
    `anindapaylas.tr.pem` and `anindapaylas.tr.key` are the same names the old StreamCircle gateway already used.
 4. **Grafana root URL.** The gateway keeps the original Host, so Grafana must know its public address:

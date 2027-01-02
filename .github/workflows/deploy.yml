@@ -15,6 +15,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     env:
       # Secrets
       SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -139,16 +142,43 @@ jobs:
           printf '%s\n' "$POSTGRES_MONITOR_USER" "$POSTGRES_MONITOR_PASSWORD" "$RABBITMQ_MONITOR_USER" "$RABBITMQ_MONITOR_PASSWORD" \
             | ssh infra-server "cd $DEPLOY_DIR && bash scripts/provision-monitoring.sh"
 
+      # Builds the shared gateway image from the Gateway repo (Zeymera/Gateway, Dockerfile at its root) and pushes it to GHCR.
+      # Runs only when the three gateway secrets exist. Uses the workflow token: no extra secret is needed
+      # (the Gateway repo must be readable with it, for example a public repo).
+      - name: Check out the Gateway repo
+        if: ${{ env.GATEWAY_SECRET_AERO != '' && env.GATEWAY_SECRET_STREAMCIRCLE != '' && env.GATEWAY_SECRET_BILLIARDIQ != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: Zeymera/Gateway
+          path: gateway-src
+
+      - name: Build and push the gateway image
+        if: ${{ env.GATEWAY_SECRET_AERO != '' && env.GATEWAY_SECRET_STREAMCIRCLE != '' && env.GATEWAY_SECRET_BILLIARDIQ != '' }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          sha=$(git -C gateway-src rev-parse --short HEAD)
+          docker build -t ghcr.io/zeymera/gateway:latest -t "ghcr.io/zeymera/gateway:$sha" gateway-src
+          docker push ghcr.io/zeymera/gateway:latest
+          docker push "ghcr.io/zeymera/gateway:$sha"
+          docker logout ghcr.io
+
       # Starts the shared gateway (profile "gateway") when its three project secrets exist.
       # It takes host ports 80 and 443, so the old StreamCircle gateway (sc_gateway) must be stopped first (docs/gateway.md);
       # otherwise this step fails. The Infra stack above is already up at this point.
       - name: Start shared gateway
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$GATEWAY_SECRET_AERO" ] || [ -z "$GATEWAY_SECRET_STREAMCIRCLE" ] || [ -z "$GATEWAY_SECRET_BILLIARDIQ" ]; then
             echo "Gateway secrets not set, skipping the gateway."
             exit 0
           fi
-          ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile gateway pull gateway && docker compose --env-file .env --profile gateway up -d --wait gateway"
+          # Short-lived login on the server only for the pull (the token stays on stdin, then the login is removed again).
+          printf '%s' "$GHCR_TOKEN" | ssh infra-server "docker login ghcr.io -u $GITHUB_ACTOR --password-stdin"
+          ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile gateway pull gateway; docker logout ghcr.io >/dev/null"
+          ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile gateway up -d --wait gateway"
 
       - name: Install hourly backup cron
         run: ssh infra-server "cd $DEPLOY_DIR && sh scripts/install-backup-cron.sh"
