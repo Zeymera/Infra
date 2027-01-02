@@ -47,6 +47,14 @@ jobs:
       R2_BACKUP_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
       R2_BACKUP_ENDPOINT: ${{ vars.R2_BACKUP_ENDPOINT }}
       R2_DEFAULT_REGION: ${{ vars.R2_DEFAULT_REGION }}
+      # Listening port of each product (org variables); the gateway and Grafana read them from .env
+      STREAMCIRCLE_PORT: ${{ vars.STREAMCIRCLE_PORT }}
+      BILLIARDIQ_PORT: ${{ vars.BILLIARDIQ_PORT }}
+      AERO_FLIGHT_PORT: ${{ vars.AERO_FLIGHT_PORT }}
+      AERO_FIDS_PORT: ${{ vars.AERO_FIDS_PORT }}
+      AERO_SCANNER_PORT: ${{ vars.AERO_SCANNER_PORT }}
+      AERO_TEXTPARSER_PORT: ${{ vars.AERO_TEXTPARSER_PORT }}
+      GRAFANA_PORT: ${{ vars.GRAFANA_PORT }}
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +63,7 @@ jobs:
           missing=""
           for v in SSH_PRIVATE_KEY POSTGRES_PASSWORD RABBITMQ_PASSWORD GRAFANA_ADMIN_PASSWORD \
                    R2_BACKUP_ACCESS_KEY_ID R2_BACKUP_SECRET_ACCESS_KEY \
-                   SSH_HOST SSH_USER R2_BACKUP_BUCKET R2_BACKUP_ENDPOINT; do
+                   SSH_HOST SSH_USER R2_BACKUP_BUCKET R2_BACKUP_ENDPOINT GRAFANA_PORT; do
             eval "val=\${$v}"
             [ -n "$val" ] || missing="$missing $v"
           done
@@ -98,7 +106,11 @@ jobs:
             [ -z "$GATEWAY_SECRET_AERO" ] || echo "GATEWAY_SECRET_AERO='$GATEWAY_SECRET_AERO'"
             [ -z "$GATEWAY_SECRET_STREAMCIRCLE" ] || echo "GATEWAY_SECRET_STREAMCIRCLE='$GATEWAY_SECRET_STREAMCIRCLE'"
             [ -z "$GATEWAY_SECRET_BILLIARDIQ" ] || echo "GATEWAY_SECRET_BILLIARDIQ='$GATEWAY_SECRET_BILLIARDIQ'"
-            if [ -n "$POSTGRES_MONITOR_USER" ] &&[ -n "$POSTGRES_MONITOR_PASSWORD" ] && [ -n "$RABBITMQ_MONITOR_USER" ] && [ -n "$RABBITMQ_MONITOR_PASSWORD" ]; then
+            for p in STREAMCIRCLE_PORT BILLIARDIQ_PORT AERO_FLIGHT_PORT AERO_FIDS_PORT AERO_SCANNER_PORT AERO_TEXTPARSER_PORT GRAFANA_PORT; do
+              val="${!p}"
+              [ -z "$val" ] || echo "$p='$val'"
+            done
+            if [ -n "$POSTGRES_MONITOR_USER" ] && [ -n "$POSTGRES_MONITOR_PASSWORD" ] && [ -n "$RABBITMQ_MONITOR_USER" ] && [ -n "$RABBITMQ_MONITOR_PASSWORD" ]; then
               echo "OTEL_INFRA_PULL='infra-pull'"
               echo "POSTGRES_MONITOR_USER='$POSTGRES_MONITOR_USER'"
               echo "POSTGRES_MONITOR_PASSWORD='$POSTGRES_MONITOR_PASSWORD'"

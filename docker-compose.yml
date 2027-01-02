@@ -108,14 +108,14 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-    ports:
-      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+      # Grafana listens on the port from the org variable GRAFANA_PORT; it is only reachable on the shared network (through the gateway).
+      GF_SERVER_HTTP_PORT: ${GRAFANA_PORT:?GRAFANA_PORT is required (org variable)}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:$${GF_SERVER_HTTP_PORT}/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -207,6 +207,14 @@ services:
       Gateway__Secrets__aero__Value: ${GATEWAY_SECRET_AERO:-}
       Gateway__Secrets__streamcircle__Value: ${GATEWAY_SECRET_STREAMCIRCLE:-}
       Gateway__Secrets__billiardiq__Value: ${GATEWAY_SECRET_BILLIARDIQ:-}
+      # Listening port of every product (org variables). The route files refer to them as placeholders; the syntax is set by the Gateway repo.
+      STREAMCIRCLE_PORT: ${STREAMCIRCLE_PORT:-}
+      BILLIARDIQ_PORT: ${BILLIARDIQ_PORT:-}
+      AERO_FLIGHT_PORT: ${AERO_FLIGHT_PORT:-}
+      AERO_FIDS_PORT: ${AERO_FIDS_PORT:-}
+      AERO_SCANNER_PORT: ${AERO_SCANNER_PORT:-}
+      AERO_TEXTPARSER_PORT: ${AERO_TEXTPARSER_PORT:-}
+      GRAFANA_PORT: ${GRAFANA_PORT:-}
     volumes:
       # Origin certificates: <base-domain>.pem and <base-domain>.key, copied to the server by the owner, never committed.
       - ${GATEWAY_CERT_DIR:-/etc/ssl/cloudflare}:/etc/ssl/cloudflare:ro
