@@ -159,7 +159,8 @@ jobs:
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           sha=$(git -C gateway-src rev-parse --short HEAD)
-          docker build -t ghcr.io/zeymera/gateway:latest -t "ghcr.io/zeymera/gateway:$sha" gateway-src
+          # The source label links the new GHCR package to this repository, which gives this workflow write access to it.
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t ghcr.io/zeymera/gateway:latest -t "ghcr.io/zeymera/gateway:$sha" gateway-src
           docker push ghcr.io/zeymera/gateway:latest
           docker push "ghcr.io/zeymera/gateway:$sha"
           docker logout ghcr.io
