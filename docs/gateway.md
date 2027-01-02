@@ -10,7 +10,7 @@ Nothing here is deployed yet; the gateway service is on the compose profile `gat
 One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publishing host **80 -> 8080** and **443 -> 8443**:
 
 - TLS ends here. Certificates per base domain (last two host labels) from `GATEWAY_CERT_DIR` (default `/etc/ssl/cloudflare`, read-only):
-  `<base-domain>.pem` and `<base-domain>.key` for `streamcircle.app`, `anindapaylas.net`, `streamcircle.nl`, `billiardiq.com` and `zeymera.net`
+  `<base-domain>.pem` and `<base-domain>.key` for `streamcircle.app`, `anindapaylas.tr`, `streamcircle.nl`, `billiardiq.com` and `zeymera.net`
   (wildcard origin certificate: covers monitor, fids, flight, scanner, textparser).
 - Routes: `gateway/routes.d/*.json` in this repo (copied from the Gateway repo), mounted read-only at `/app/routes.d`. The gateway polls the folder every 5 s.
   A broken file keeps the last good version.
@@ -19,7 +19,7 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 
 | Host | Upstream on `infra-net` | Secret header |
 |---|---|---|
-| streamcircle.app, anindapaylas.net, streamcircle.nl | `/api/*` -> `sc_webapi:8080`, rest -> `sc_webapp:8080` | `X-StreamCircle-Gateway` |
+| streamcircle.app, anindapaylas.tr, streamcircle.nl | `/api/*` -> `sc_webapi:8080`, rest -> `sc_webapp:8080` | `X-StreamCircle-Gateway` |
 | billiardiq.com | `billiardiq-webapp:8080` | `X-BilliardIQ-Gateway` |
 | monitor.zeymera.net | `infra-grafana:3000` (original Host kept) | none |
 | fids.zeymera.net | `aero-fids-web:8080` | `X-Aero-Gateway` |
@@ -38,7 +38,7 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 2. **Variable `GATEWAY_IMAGE`** (for example `ghcr.io/zeymera/gateway:<tag>`). The image is built from the Gateway repo (Dockerfile); it has not been
    built or pushed yet. The server needs `docker login ghcr.io` once with a `read:packages` token if the image is private.
 3. **Certificates** copied to `/etc/ssl/cloudflare` on the server (`scp`), group 1001 readable: the four existing ones, plus `zeymera.net.pem/.key`.
-   Note: the old StreamCircle gateway used `anindapaylas.tr`; the new one needs `anindapaylas.net.pem/.key`.
+   `anindapaylas.tr.pem` and `anindapaylas.tr.key` are the same names the old StreamCircle gateway already used.
 4. **Grafana root URL.** The gateway keeps the original Host, so Grafana must know its public address:
    `GF_SERVER_ROOT_URL=https://monitor.zeymera.net` on the Grafana container (logins, redirects and cookies break without it). Grafana has no
    host allow-list by default, so nothing else is needed. The owner removed the Infra variable `GRAFANA_APP_URL` earlier and provides this value
@@ -49,7 +49,7 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 ## Cloudflare checklist (owner; nothing is changed from here)
 
 1. Zone `zeymera.net` in the account (nameservers changed at the registrar).
-2. **SSL/TLS mode Full (strict)** on every zone: `zeymera.net`, `streamcircle.app`, `streamcircle.nl`, `anindapaylas.net`, `billiardiq.com`.
+2. **SSL/TLS mode Full (strict)** on every zone: `zeymera.net`, `streamcircle.app`, `streamcircle.nl`, `anindapaylas.tr`, `billiardiq.com`.
 3. **Origin certificate** per zone covering the apex and `*.<zone>` (SSL/TLS, Origin Server), saved as `<zone>.pem` and `<zone>.key`.
 4. **DNS, proxied (orange cloud)**: `monitor`, `fids`, `flight`, `textparser` (and `scanner` later) in `zeymera.net`, A record to the server. The other zones already have theirs.
 5. **Always Use HTTPS** on, minimum TLS 1.2, **WebSockets** on (default; Grafana Live).

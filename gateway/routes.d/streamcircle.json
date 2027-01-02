@@ -9,7 +9,7 @@
         "Order": 1,
         "RateLimiterPolicy": "streamcircle",
         "Match": {
-          "Hosts": [ "streamcircle.app", "anindapaylas.net", "streamcircle.nl" ],
+          "Hosts": [ "streamcircle.app", "anindapaylas.tr", "streamcircle.nl" ],
           "Path": "/api/{**catch-all}"
         },
         "Metadata": { "BotFilter": "true" }
@@ -19,7 +19,7 @@
         "Order": 2,
         "RateLimiterPolicy": "streamcircle",
         "Match": {
-          "Hosts": [ "streamcircle.app", "anindapaylas.net", "streamcircle.nl" ],
+          "Hosts": [ "streamcircle.app", "anindapaylas.tr", "streamcircle.nl" ],
           "Path": "{**catch-all}"
         },
         "Metadata": { "BotFilter": "true" }
