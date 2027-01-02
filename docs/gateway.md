@@ -20,7 +20,7 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 
 | Host | Upstream on `infra-net` | Secret header |
 |---|---|---|
-| streamcircle.app, anindapaylas.tr, streamcircle.nl | `/api/*` -> `sc_webapi:8080`, rest -> `sc_webapp:8080` | `X-StreamCircle-Gateway` |
+| streamcircle.app, anindapaylas.tr, streamcircle.nl | `/api/*` -> `sc_streamcircle_webapi`, rest -> `sc_streamcircle_webapp` (port from `STREAMCIRCLE_PORT`) | `X-StreamCircle-Gateway` |
 | billiardiq.com | `billiardiq-webapp:8080` | `X-BilliardIQ-Gateway` |
 | monitor.zeymera.net | `infra-grafana:${GRAFANA_PORT}` (original Host kept) | none |
 | fids.zeymera.net | `aero-fids-web:8080` | `X-Aero-Gateway` |

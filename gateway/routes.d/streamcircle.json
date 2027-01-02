@@ -28,11 +28,11 @@
     "Clusters": {
       "streamcircle-webapi": {
         "Metadata": { "Secret": "streamcircle" },
-        "Destinations": { "destination1": { "Address": "http://sc_webapi:${STREAMCIRCLE_PORT}" } }
+        "Destinations": { "destination1": { "Address": "http://sc_streamcircle_webapi:${STREAMCIRCLE_PORT}" } }
       },
       "streamcircle-webapp": {
         "Metadata": { "Secret": "streamcircle" },
-        "Destinations": { "destination1": { "Address": "http://sc_webapp:${STREAMCIRCLE_PORT}" } }
+        "Destinations": { "destination1": { "Address": "http://sc_streamcircle_webapp:${STREAMCIRCLE_PORT}" } }
       }
     }
   }
