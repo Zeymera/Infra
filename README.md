@@ -46,10 +46,12 @@ Routing: logs go to Loki, traces to Tempo, metrics to Prometheus (remote write, 
 
 ### PostgreSQL and RabbitMQ metrics (optional)
 
-The collector pulls PostgreSQL and RabbitMQ metrics every 60 s with **read-only monitoring accounts**. Create them yourself and keep the passwords in org secrets `POSTGRES_MONITOR_USER`, `POSTGRES_MONITOR_PASSWORD`, `RABBITMQ_MONITOR_USER`, `RABBITMQ_MONITOR_PASSWORD`. When all four exist, the deploy enables `otel-collector/infra-pull.yml`; otherwise the pulling is off.
+The collector pulls PostgreSQL and RabbitMQ metrics every 60 s with **read-only monitoring accounts**. You only choose the names and passwords; the deploy creates the accounts (`scripts/provision-monitoring.sh`, idempotent, values go through stdin):
 
-- PostgreSQL: `CREATE ROLE <user> LOGIN PASSWORD '<password>'; GRANT pg_monitor TO <user>;`
-- RabbitMQ: create a user with the `monitoring` tag and no vhost permissions.
+- Passwords: org secrets `POSTGRES_MONITOR_PASSWORD` and `RABBITMQ_MONITOR_PASSWORD` (no `'`, `"` or `\`).
+- Names: `POSTGRES_MONITOR_USER` and `RABBITMQ_MONITOR_USER`, as org variables or secrets (letters, digits and `_` only).
+- PostgreSQL account: not a superuser, in the `pg_monitor` group, `CONNECT` on every database, no table access. RabbitMQ account: `monitoring` tag only, no vhost permissions.
+- When all four values exist the deploy creates the accounts and enables `otel-collector/infra-pull.yml`; otherwise the pulling is off. A database created later gets `CONNECT` on the next deploy.
 
 ## Ollama
 Keep-alive -1 keeps models loaded; parallelism 1 (from StreamCircle). StreamCircle uses `qwen3:1.7b`: `docker exec infra-ollama ollama pull qwen3:1.7b`.

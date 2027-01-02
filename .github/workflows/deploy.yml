@@ -24,9 +24,9 @@ jobs:
       R2_BACKUP_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
       R2_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
       # Optional: read-only monitoring accounts for the collector (PostgreSQL and RabbitMQ pulling)
-      POSTGRES_MONITOR_USER: ${{ secrets.POSTGRES_MONITOR_USER }}
+      POSTGRES_MONITOR_USER: ${{ secrets.POSTGRES_MONITOR_USER || vars.POSTGRES_MONITOR_USER }}
       POSTGRES_MONITOR_PASSWORD: ${{ secrets.POSTGRES_MONITOR_PASSWORD }}
-      RABBITMQ_MONITOR_USER: ${{ secrets.RABBITMQ_MONITOR_USER }}
+      RABBITMQ_MONITOR_USER: ${{ secrets.RABBITMQ_MONITOR_USER || vars.RABBITMQ_MONITOR_USER }}
       RABBITMQ_MONITOR_PASSWORD: ${{ secrets.RABBITMQ_MONITOR_PASSWORD }}
       # Variables
       SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -123,6 +123,16 @@ jobs:
       - name: Deploy
         run: |
           ssh infra-server "cd $DEPLOY_DIR && docker compose --env-file .env --profile backup build postgres-backup && docker compose --env-file .env up -d --build --remove-orphans --wait"
+
+      # Creates or updates the read-only monitoring accounts (values go through stdin, never a command line)
+      - name: Provision monitoring accounts
+        run: |
+          if [ -z "$POSTGRES_MONITOR_USER" ] || [ -z "$POSTGRES_MONITOR_PASSWORD" ] || [ -z "$RABBITMQ_MONITOR_USER" ] || [ -z "$RABBITMQ_MONITOR_PASSWORD" ]; then
+            echo "Monitoring credentials not set, skipping (collector pulling stays off)."
+            exit 0
+          fi
+          printf '%s\n' "$POSTGRES_MONITOR_USER" "$POSTGRES_MONITOR_PASSWORD" "$RABBITMQ_MONITOR_USER" "$RABBITMQ_MONITOR_PASSWORD" \
+            | ssh infra-server "cd $DEPLOY_DIR && bash scripts/provision-monitoring.sh"
 
       - name: Install hourly backup cron
         run: ssh infra-server "cd $DEPLOY_DIR && sh scripts/install-backup-cron.sh"
