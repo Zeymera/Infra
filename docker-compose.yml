@@ -196,8 +196,8 @@ services:
     container_name: zeymera-gateway
     user: "1001:1001"
     ports:
-      - "${GATEWAY_HTTP_PORT:-80}:8080"
-      - "${GATEWAY_HTTPS_PORT:-443}:8443"
+      - "${GATEWAY_HTTP_PORT:-80}:${GATEWAY_CONTAINER_HTTP_PORT:-}"
+      - "${GATEWAY_HTTPS_PORT:-443}:${GATEWAY_CONTAINER_HTTPS_PORT:-}"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
@@ -207,6 +207,10 @@ services:
       Gateway__Secrets__aero__Value: ${GATEWAY_SECRET_AERO:-}
       Gateway__Secrets__streamcircle__Value: ${GATEWAY_SECRET_STREAMCIRCLE:-}
       Gateway__Secrets__billiardiq__Value: ${GATEWAY_SECRET_BILLIARDIQ:-}
+      # Container side of the 80/443 mapping (org variables GATEWAY_CONTAINER_HTTP_PORT / GATEWAY_CONTAINER_HTTPS_PORT); the gateway listens on them.
+      GATEWAY_CONTAINER_HTTP_PORT: ${GATEWAY_CONTAINER_HTTP_PORT:-}
+      Gateway__HttpPort: ${GATEWAY_CONTAINER_HTTP_PORT:-}
+      Gateway__HttpsPort: ${GATEWAY_CONTAINER_HTTPS_PORT:-}
       # Listening port of every product (org variables). The route files refer to them as placeholders; the syntax is set by the Gateway repo.
       STREAMCIRCLE_PORT: ${STREAMCIRCLE_PORT:-}
       BILLIARDIQ_PORT: ${BILLIARDIQ_PORT:-}
@@ -220,7 +224,7 @@ services:
       - ${GATEWAY_CERT_DIR:-/etc/ssl/cloudflare}:/etc/ssl/cloudflare:ro
       - ./gateway/routes.d:/app/routes.d:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${GATEWAY_CONTAINER_HTTP_PORT}/health"]
       interval: 30s
       timeout: 10s
       retries: 3

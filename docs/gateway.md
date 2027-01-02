@@ -22,7 +22,7 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 |---|---|---|
 | streamcircle.app, anindapaylas.tr, streamcircle.nl | `/api/*` -> `sc_webapi:8080`, rest -> `sc_webapp:8080` | `X-StreamCircle-Gateway` |
 | billiardiq.com | `billiardiq-webapp:8080` | `X-BilliardIQ-Gateway` |
-| monitor.zeymera.net | `infra-grafana:3000` (original Host kept) | none |
+| monitor.zeymera.net | `infra-grafana:${GRAFANA_PORT}` (original Host kept) | none |
 | fids.zeymera.net | `aero-fids-web:8080` | `X-Aero-Gateway` |
 | flight.zeymera.net | `/flight/*` -> `aero-flight-api:8080`, rest -> `aero-flight-web:8080` | `X-Aero-Gateway` |
 | textparser.zeymera.net | `aero-textparser-api:8080` | none |
@@ -32,6 +32,11 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 `www.` of the StreamCircle domains redirects (301) to the host without `www`. The Aero aliases (`aero-*`, port 8080) are set in the Aero compose (committed locally there; the parser compose service is `textparser-api`).
 
 ## What the owner creates (never in a committed file)
+
+0. **Port variables (org variables, no port number is hard-coded anywhere):** `STREAMCIRCLE_PORT`, `BILLIARDIQ_PORT`, `GRAFANA_PORT`, `AERO_FLIGHT_PORT`, `AERO_FIDS_PORT`,
+   `AERO_TEXTPARSER_PORT`, `AERO_SCANNER_PORT` (empty while the Scanner route is commented out), plus `GATEWAY_CONTAINER_HTTP_PORT` and `GATEWAY_CONTAINER_HTTPS_PORT`
+   (the container side of the host ports 80 and 443). Deploy Infra stops early with a clear message when `GRAFANA_PORT` or the two gateway container ports are missing.
+   The route files use them as `${NAME_PORT}` placeholders; a missing or invalid one makes a route file invalid and the gateway refuses to start.
 
 1. **Three gateway secrets** (min 16 characters), as org secrets shared with the Infra repo:
    `GATEWAY_SECRET_AERO`, `GATEWAY_SECRET_STREAMCIRCLE`, `GATEWAY_SECRET_BILLIARDIQ`. Each must equal `Gateway__SharedSecret` of that project's services.

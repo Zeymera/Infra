@@ -17,7 +17,7 @@
     "Clusters": {
       "monitoring-grafana": {
         "Metadata": { "Secret": "none" },
-        "Destinations": { "destination1": { "Address": "http://infra-grafana:3000" } }
+        "Destinations": { "destination1": { "Address": "http://infra-grafana:${GRAFANA_PORT}" } }
       }
     }
   }

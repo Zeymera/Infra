@@ -1,5 +1,5 @@
 {
-  // BilliardIQ: the web application (service "webapp", container billiardiq-webapp, HTTP on port 8080 in its docker-compose.prod.yml).
+  // BilliardIQ: the web application (service "webapp", container billiardiq-webapp, port from BILLIARDIQ_PORT).
   "ReverseProxy": {
     "Routes": {
       "billiardiq-web": {
@@ -14,7 +14,7 @@
     "Clusters": {
       "billiardiq-webapp": {
         "Metadata": { "Secret": "billiardiq" },
-        "Destinations": { "destination1": { "Address": "http://billiardiq-webapp:8080" } }
+        "Destinations": { "destination1": { "Address": "http://billiardiq-webapp:${BILLIARDIQ_PORT}" } }
       }
     }
   }

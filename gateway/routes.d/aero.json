@@ -57,25 +57,25 @@
       "aero-flight-api": {
         "HttpRequest": { "ActivityTimeout": "00:02:00" },
         "Metadata": { "Secret": "aero" },
-        "Destinations": { "destination1": { "Address": "http://aero-flight-api:8080" } }
+        "Destinations": { "destination1": { "Address": "http://aero-flight-api:${AERO_FLIGHT_PORT}" } }
       },
       "aero-flight-web": {
         "Metadata": { "Secret": "aero" },
-        "Destinations": { "destination1": { "Address": "http://aero-flight-web:8080" } }
+        "Destinations": { "destination1": { "Address": "http://aero-flight-web:${AERO_FLIGHT_PORT}" } }
       },
       "aero-fids-web": {
         "Metadata": { "Secret": "aero" },
-        "Destinations": { "destination1": { "Address": "http://aero-fids-web:8080" } }
+        "Destinations": { "destination1": { "Address": "http://aero-fids-web:${AERO_FIDS_PORT}" } }
       },
 
       "aero-textparser-api": {
         "Metadata": { "Secret": "none" },
-        "Destinations": { "destination1": { "Address": "http://aero-textparser-api:8080" } }
+        "Destinations": { "destination1": { "Address": "http://aero-textparser-api:${AERO_TEXTPARSER_PORT}" } }
       },
 
       // "aero-scanner-api": {
       //   "Metadata": { "Secret": "aero" },
-      //   "Destinations": { "destination1": { "Address": "http://scanner-api:8080" } }
+      //   "Destinations": { "destination1": { "Address": "http://scanner-api:${AERO_SCANNER_PORT}" } }
       // }
     }
   }
