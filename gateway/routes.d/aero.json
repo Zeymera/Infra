@@ -1,0 +1,82 @@
+{
+  // Aero (zeymera.net): Flight, FIDS, Text Message Parser and (not deployed yet) Scanner. The rules of the Aero gateway: the Flight API is reached under /flight (the prefix is removed),
+  // 10 MiB request bodies, 2 minutes activity timeout. Every Aero cluster except the Text Message Parser gets the secret header X-Aero-Gateway
+  // (Gateway:Secrets:aero); a value sent by a client is always removed.
+  "ReverseProxy": {
+    "Routes": {
+      "aero-flight-api": {
+        "ClusterId": "aero-flight-api",
+        "Order": 1,
+        "RateLimiterPolicy": "aero-internal",
+        "MaxRequestBodySize": 10485760,
+        "Match": {
+          "Hosts": [ "flight.zeymera.net" ],
+          "Path": "/flight/{**remainder}"
+        },
+        "Transforms": [ { "PathRemovePrefix": "/flight" } ]
+      },
+      "aero-flight-web": {
+        "ClusterId": "aero-flight-web",
+        "Order": 2,
+        "RateLimiterPolicy": "aero-web",
+        "Match": {
+          "Hosts": [ "flight.zeymera.net" ],
+          "Path": "{**catch-all}"
+        }
+      },
+      "aero-fids-web": {
+        "ClusterId": "aero-fids-web",
+        "RateLimiterPolicy": "aero-web",
+        "Match": {
+          "Hosts": [ "fids.zeymera.net" ],
+          "Path": "{**catch-all}"
+        }
+      },
+
+      // Text Message Parser API. It has no gateway secret header: it keeps its own client token authentication.
+      // "Secret": "none" is the explicit opt-out (a cluster without the setting is refused).
+      "aero-textparser-api": {
+        "ClusterId": "aero-textparser-api",
+        "RateLimiterPolicy": "aero-api",
+        "Match": {
+          "Hosts": [ "textparser.zeymera.net" ],
+          "Path": "{**catch-all}"
+        }
+      },
+
+      // Scanner API (scanner.zeymera.net): NOT DEPLOYED YET, so the route is commented out and the host answers 404.
+      // To enable it: remove the comment marks of the route below and of the cluster "aero-scanner-api" (further down), and make
+      // sure the host has a certificate (the zeymera.net wildcard covers it). The Aero gateway sent /api/* to the Scanner API; the host is the API host, so every path goes there.
+      // "aero-scanner-api": {
+      //   "ClusterId": "aero-scanner-api",
+      //   "RateLimiterPolicy": "aero-api",
+      //   "Match": { "Hosts": [ "scanner.zeymera.net" ], "Path": "{**catch-all}" }
+      // }
+    },
+    "Clusters": {
+      "aero-flight-api": {
+        "HttpRequest": { "ActivityTimeout": "00:02:00" },
+        "Metadata": { "Secret": "aero" },
+        "Destinations": { "destination1": { "Address": "http://aero-flight-api:8080" } }
+      },
+      "aero-flight-web": {
+        "Metadata": { "Secret": "aero" },
+        "Destinations": { "destination1": { "Address": "http://aero-flight-web:8080" } }
+      },
+      "aero-fids-web": {
+        "Metadata": { "Secret": "aero" },
+        "Destinations": { "destination1": { "Address": "http://aero-fids-web:8080" } }
+      },
+
+      "aero-textparser-api": {
+        "Metadata": { "Secret": "none" },
+        "Destinations": { "destination1": { "Address": "http://aero-textparser-api:8080" } }
+      },
+
+      // "aero-scanner-api": {
+      //   "Metadata": { "Secret": "aero" },
+      //   "Destinations": { "destination1": { "Address": "http://scanner-api:8080" } }
+      // }
+    }
+  }
+}

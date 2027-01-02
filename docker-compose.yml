@@ -188,7 +188,7 @@ services:
   # --- Public gateway -------------------------------------------------------
   # Shared public entry point (TLS + host routing). Profile "gateway": not part of the default stack, because it takes
   # ports 80/443 (see docs/gateway.md for the cut-over order). Start: docker compose --profile gateway up -d gateway
-  # Contract with the Gateway project (env names, route files, health path) is still being settled: check before use.
+  # Configuration contract: Gateway repo (README, deploy/docker-compose.yml). It refuses to start without the three project secrets.
   gateway:
     <<: *service
     profiles: ["gateway"]
@@ -203,12 +203,16 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_SERVICE_NAME: zeymera-gateway
       OTEL_RESOURCE_ATTRIBUTES: service.namespace=zeymera,deployment.environment.name=production
+      # One secret per project (min 16 characters); each equals Gateway__SharedSecret of that project. Set by the deploy, never committed.
+      Gateway__Secrets__aero__Value: ${GATEWAY_SECRET_AERO:-}
+      Gateway__Secrets__streamcircle__Value: ${GATEWAY_SECRET_STREAMCIRCLE:-}
+      Gateway__Secrets__billiardiq__Value: ${GATEWAY_SECRET_BILLIARDIQ:-}
     volumes:
       # Origin certificates: <base-domain>.pem and <base-domain>.key, copied to the server by the owner, never committed.
       - ${GATEWAY_CERT_DIR:-/etc/ssl/cloudflare}:/etc/ssl/cloudflare:ro
       - ./gateway/routes.d:/app/routes.d:ro
     healthcheck:
-      test: ["CMD", "curl", "-fk", "https://localhost:8443/health"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -1,75 +1,83 @@
-# Shared public gateway (design, cut-over and Cloudflare checklist)
+# Shared public gateway (deployment, cut-over and Cloudflare checklist)
 
-Status: design only, kept local. The code is being written in `D:/SourceCodes/Z&M/Gateway` (YARP). Names and variables below marked
-**(contract)** follow that project's configuration contract and must be checked when it is final.
+The gateway code lives in the Gateway repo (`D:/SourceCodes/Z&M/Gateway`, YARP). Its configuration contract is in that repo's README and
+`deploy/docker-compose.yml`. This file is the Infra side: how it runs, what the owner must create, and the order of the cut-over.
+Nothing here is deployed yet; the gateway service is on the compose profile `gateway`, so a normal **Deploy Infra** does not start it
+(it would fight over ports 80 and 443).
 
-## What runs where
+## What runs
 
-One container `zeymera-gateway` (compose service `gateway`, profile `gateway`) on the shared network `infra-net`:
+One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publishing host **80 -> 8080** and **443 -> 8443**:
 
-- Publishes **80 and 443** on the host (TLS ends here, Cloudflare origin certificates per base domain).
-- Reads certificates from `GATEWAY_CERT_DIR` (default `/etc/ssl/cloudflare`, read-only): `<base-domain>.pem` and `<base-domain>.key`,
-  base domain = last two host labels. `zeymera.net` covers `monitor`, `fids`, `flight`, `scanner`.
-- Reads route files from `./gateway/routes.d` (read-only) **(contract)**.
-- Sends OTLP to `http://otel-collector:4317` (`OTEL_SERVICE_NAME=zeymera-gateway`, `service.namespace=zeymera`).
-- Health check on `/health` **(contract: port and scheme)**.
+- TLS ends here. Certificates per base domain (last two host labels) from `GATEWAY_CERT_DIR` (default `/etc/ssl/cloudflare`, read-only):
+  `<base-domain>.pem` and `<base-domain>.key` for `streamcircle.app`, `anindapaylas.net`, `streamcircle.nl`, `billiardiq.com` and `zeymera.net`
+  (wildcard origin certificate: covers monitor, fids, flight, scanner, textparser).
+- Routes: `gateway/routes.d/*.json` in this repo (copied from the Gateway repo), mounted read-only at `/app/routes.d`. The gateway polls the folder every 5 s.
+  A broken file keeps the last good version.
+- Health: `GET /health` on plain HTTP port 8080 (the compose health check). Runs as `1001:1001`; certificate files must be readable by group 1001.
+- OTLP to `http://otel-collector:4317`, service `zeymera-gateway`, namespace `zeymera`.
 
-| Host | Destination (inside `infra-net`) |
-|---|---|
-| streamcircle.app, anindapaylas.net, streamcircle.nl | StreamCircle webapp / webapi (alias `streamcircle-webapp`, `streamcircle-webapi`) |
-| billiardiq.com | `billiardiq-webapp:8080` (alias set in BilliardIQ compose) |
-| monitor.zeymera.net | `infra-grafana:3000` |
-| fids.zeymera.net, flight.zeymera.net | Aero fids-web, flight-web and API (not deployed yet) |
-| scanner.zeymera.net | Aero Scanner API (not deployed yet) |
-| any other host | 404 |
+| Host | Upstream on `infra-net` | Secret header |
+|---|---|---|
+| streamcircle.app, anindapaylas.net, streamcircle.nl | `/api/*` -> `sc_webapi:8080`, rest -> `sc_webapp:8080` | `X-StreamCircle-Gateway` |
+| billiardiq.com | `billiardiq-webapp:8080` | `X-BilliardIQ-Gateway` |
+| monitor.zeymera.net | `infra-grafana:3000` (original Host kept) | none |
+| fids.zeymera.net | `aero-fids-web:8080` | `X-Aero-Gateway` |
+| flight.zeymera.net | `/flight/*` -> `aero-flight-api:8080`, rest -> `aero-flight-web:8080` | `X-Aero-Gateway` |
+| textparser.zeymera.net | `aero-textparser-api:8080` (service name still to be confirmed) | none |
+| scanner.zeymera.net | commented out (Scanner not deployed) -> 404 | |
+| any other host | 404, empty body | |
 
-Every destination must be on `infra-net` (alias or container name). The gateway reaches nothing through the host.
+`www.` of the StreamCircle domains redirects (301) to the host without `www`. The Aero aliases (`aero-*`) are being added to the Aero compose by the
+Aero agent; the upstream names can still change until its deploy files are committed.
 
-## Image and secrets
+## What the owner creates (never in a committed file)
 
-- Image: `GATEWAY_IMAGE` (for example `ghcr.io/zeymera/gateway:<tag>`); the GitHub repo comes later. The server needs `docker login ghcr.io`
-  once with a `read:packages` token (the server already pulls StreamCircle images from GHCR, so this exists today).
-- Certificates are **never** committed or uploaded by the workflow: the owner copies the `.pem`/`.key` files to `/etc/ssl/cloudflare` on the
-  server (`scp`), readable by group 1001 (the gateway runs as `1001:1001`, same as the StreamCircle gateway today).
-- Per-project secrets stay in the project's own compose and deploy. `routes.d` holds routes only.
+1. **Three gateway secrets** (min 16 characters), as org secrets shared with the Infra repo:
+   `GATEWAY_SECRET_AERO`, `GATEWAY_SECRET_STREAMCIRCLE`, `GATEWAY_SECRET_BILLIARDIQ`. Each must equal `Gateway__SharedSecret` of that project's services.
+   The gateway refuses to start when one is missing. The Infra deploy writes them into the server's `.env` (same as the other secrets).
+2. **Variable `GATEWAY_IMAGE`** (for example `ghcr.io/zeymera/gateway:<tag>`). The image is built from the Gateway repo (Dockerfile); it has not been
+   built or pushed yet. The server needs `docker login ghcr.io` once with a `read:packages` token if the image is private.
+3. **Certificates** copied to `/etc/ssl/cloudflare` on the server (`scp`), group 1001 readable: the four existing ones, plus `zeymera.net.pem/.key`.
+   Note: the old StreamCircle gateway used `anindapaylas.tr`; the new one needs `anindapaylas.net.pem/.key`.
+4. **Grafana root URL.** The gateway keeps the original Host, so Grafana must know its public address:
+   `GF_SERVER_ROOT_URL=https://monitor.zeymera.net` on the Grafana container (logins, redirects and cookies break without it). Grafana has no
+   host allow-list by default, so nothing else is needed. The owner removed the Infra variable `GRAFANA_APP_URL` earlier and provides this value
+   elsewhere: make sure it is set before step 2 of the cut-over. Advice: Cloudflare Access in front of `monitor.zeymera.net`.
+5. Optional: `Gateway__TrustedProxies__0..n` (the Cloudflare ranges whose `CF-Connecting-IP` is believed). Without it, client addresses are the proxy
+   addresses and the rate limit counts per proxy address. Take the current ranges from https://www.cloudflare.com/ips/; not set by Infra yet.
 
-## Grafana behind the gateway
-
-- Grafana needs its public address as root URL: `GF_SERVER_ROOT_URL=https://monitor.zeymera.net` (logins, redirects and cookies break
-  without it). Grafana has no host allow-list by default, so no extra allowed-host setting is needed.
-- The Infra variable `GRAFANA_APP_URL` was removed on the owner's instruction; the owner provides the root URL to Grafana. **Open:** decide
-  where (a Grafana environment value in the deploy) before the cut-over. The route itself needs no Grafana change.
-- Grafana stays on `infra-net` (already the case) so the gateway reaches `infra-grafana:3000`. Its host port stays on `127.0.0.1`.
-- Advice: put Cloudflare Access (or IP allow rules) in front of `monitor.zeymera.net`; Grafana has its own login but is then public.
-
-## What listens on 80 and 443 today
-
-From the repositories (not checked on the server, no SSH from here): the **StreamCircle gateway `sc_gateway`** publishes `80:8080` and
-`443:8443`. **BilliardIQ** `Scoreboard.WebApp` publishes its own TLS port (`${BIND_ADDRESS}:${HTTPS_PORT}:8443`) and `127.0.0.1:${APP_PORT}:8080`,
-not 80/443. **Aero** is not deployed; its docs assume loopback ports 8080/8081/8082 behind a host proxy. Confirm with `ss -tlnp | grep -E ':(80|443|8443) '` and `docker ps --format '{{.Names}} {{.Ports}}'`.
-
-## Cut-over order (short downtime, rollback at every step)
-
-0. Before: Infra deployed (collector, Grafana on `infra-net`); certificates for every domain present in `/etc/ssl/cloudflare`; Cloudflare checklist done for the new names.
-1. **Start the gateway on spare ports** (no traffic): `GATEWAY_HTTP_PORT=8088 GATEWAY_HTTPS_PORT=8448 docker compose --profile gateway up -d gateway`.
-   Test every host with `curl --resolve <host>:8448:127.0.0.1 https://<host>:8448/ -k`, and an unknown host (expect 404).
-2. **Cut-over StreamCircle** (the container that gives up the ports is `sc_gateway`): stop it (`docker stop sc_gateway`), recreate the new gateway on 80/443
-   (`docker compose --profile gateway up -d gateway` without the port overrides). Check `streamcircle.app`, `monitor.zeymera.net`.
-   **Rollback:** `docker compose stop gateway && docker start sc_gateway` (seconds).
-3. **Make the change permanent in StreamCircle** (its repo, not Infra): remove the gateway service from its compose and deploy, so a later StreamCircle deploy does not start `sc_gateway` and take the ports back. Until then, do not redeploy StreamCircle.
-4. **BilliardIQ:** add the `billiardiq.com` route to `billiardiq-webapp:8080` (already on `infra-net`), check, then BilliardIQ stops publishing its own TLS port in its compose.
-   Until that step billiardiq.com keeps working through its own port.
-5. **Grafana:** `monitor.zeymera.net` works from step 2 on (set the root URL first, see above). Remove the old `monitoring.streamcircle.app` route (StreamCircle PR #30) in StreamCircle later.
-6. **Aero** last, when it is deployed: routes for `fids`, `flight`, `scanner`; Aero publishes nothing itself.
-
-## Cloudflare checklist (for the owner; nothing is changed from here)
+## Cloudflare checklist (owner; nothing is changed from here)
 
 1. Zone `zeymera.net` in the account (nameservers changed at the registrar).
-2. **SSL/TLS mode: Full (strict)** on every zone (`zeymera.net`, `streamcircle.app`, `streamcircle.nl`, `anindapaylas.net`, `billiardiq.com`).
-3. **Origin certificate** (SSL/TLS → Origin Server) per zone, covering the apex and `*.<zone>`: save as `<zone>.pem` and `<zone>.key`, copy to `/etc/ssl/cloudflare` on the server.
-   `zeymera.net` is new; the others exist (check they are still valid and cover the names in use).
-4. **DNS (proxied, orange cloud)**: `monitor`, `fids`, `flight`, `scanner` in `zeymera.net`, A record to the server's IP. The other zones already have theirs.
-5. **Always Use HTTPS** on, **minimum TLS 1.2**, **WebSockets** on (default; needed by Grafana Live and the web apps).
-6. Optional hardening: Authenticated Origin Pulls; allow 80/443 only from Cloudflare IP ranges (Docker bypasses `ufw`, so use the `DOCKER-USER` chain);
-   Cloudflare Access on `monitor.zeymera.net`.
-7. Ports: Cloudflare proxies 80 and 443 (and 8443), so the spare-port test in step 1 must be done with `curl --resolve`, not through Cloudflare.
+2. **SSL/TLS mode Full (strict)** on every zone: `zeymera.net`, `streamcircle.app`, `streamcircle.nl`, `anindapaylas.net`, `billiardiq.com`.
+3. **Origin certificate** per zone covering the apex and `*.<zone>` (SSL/TLS, Origin Server), saved as `<zone>.pem` and `<zone>.key`.
+4. **DNS, proxied (orange cloud)**: `monitor`, `fids`, `flight`, `textparser` (and `scanner` later) in `zeymera.net`, A record to the server. The other zones already have theirs.
+5. **Always Use HTTPS** on, minimum TLS 1.2, **WebSockets** on (default; Grafana Live).
+6. Hardening: Authenticated Origin Pulls; allow 80/443 only from Cloudflare ranges (Docker bypasses `ufw`: use the `DOCKER-USER` chain).
+
+## Who holds 80 and 443 today
+
+From the repositories (not checked on the server, there is no SSH from here): the **StreamCircle gateway `sc_gateway`** publishes `80:8080` and `443:8443`.
+BilliardIQ's `billiardiq-webapp` publishes its own TLS port (`${BIND_ADDRESS}:${HTTPS_PORT}:8443`) and `127.0.0.1:${APP_PORT}:8080`, not 80/443.
+Aero is not deployed. Confirm on the server first: `ss -tlnp | grep -E ':(80|443|8443) '` and `docker ps --format '{{.Names}} {{.Ports}}'`.
+
+## Cut-over order (nothing is removed from the old gateways until the owner has tested)
+
+1. **Prepare** (no traffic changes): Infra deployed; secrets, `GATEWAY_IMAGE`, certificates and the Grafana root URL in place; Cloudflare checklist done for the new names.
+   Copy the three Infra secrets to the server by running **Deploy Infra**.
+2. **Test on spare ports:** `GATEWAY_HTTP_PORT=8088 GATEWAY_HTTPS_PORT=8448 docker compose --profile gateway up -d gateway`, then for each host
+   `curl -k --resolve <host>:8448:127.0.0.1 https://<host>:8448/` and an unknown host (expect 404). Cloudflare cannot reach these ports, so this is a local test only.
+   Check `docker logs zeymera-gateway` (missing secret or certificate stops it with a message).
+3. **Switch 80/443 from `sc_gateway` to `zeymera-gateway`** (short gap, seconds): `docker stop sc_gateway`, then
+   `docker compose --profile gateway up -d --force-recreate gateway` without the port overrides. Check streamcircle.app, billiardiq.com (still on its own port), monitor.zeymera.net.
+   **Rollback:** `docker compose --profile gateway stop gateway && docker start sc_gateway`.
+4. **Make it stick (StreamCircle repo, not Infra):** remove the gateway service from StreamCircle's compose. Until then do not redeploy StreamCircle, or `sc_gateway` takes the ports back.
+5. **BilliardIQ:** billiardiq.com already goes through the new gateway (route `billiardiq-webapp:8080`, it must be on `infra-net`, alias is set). After the owner has tested, BilliardIQ stops publishing its own TLS port.
+6. **Aero** when deployed: its aliases on `infra-net`, Aero publishes nothing itself; then `flight`, `fids`, `textparser`, `scanner` work.
+7. Later cleanup: StreamCircle's old `monitoring.streamcircle.app` Grafana route (PR #30) is replaced by `monitor.zeymera.net`.
+
+## Not verified
+
+The gateway image has not been built or run; the compose service is validated with `docker compose config` only. Real Cloudflare, WebSocket through the gateway,
+Grafana behind the gateway and the route reload on a Docker bind mount are untested, as in the Gateway report.

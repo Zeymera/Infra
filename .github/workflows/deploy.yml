@@ -28,6 +28,11 @@ jobs:
       POSTGRES_MONITOR_PASSWORD: ${{ secrets.POSTGRES_MONITOR_PASSWORD }}
       RABBITMQ_MONITOR_USER: ${{ secrets.RABBITMQ_MONITOR_USER || vars.RABBITMQ_MONITOR_USER }}
       RABBITMQ_MONITOR_PASSWORD: ${{ secrets.RABBITMQ_MONITOR_PASSWORD }}
+      # Optional: shared gateway (profile "gateway", started by hand at the cut-over, see docs/gateway.md)
+      GATEWAY_SECRET_AERO: ${{ secrets.GATEWAY_SECRET_AERO }}
+      GATEWAY_SECRET_STREAMCIRCLE: ${{ secrets.GATEWAY_SECRET_STREAMCIRCLE }}
+      GATEWAY_SECRET_BILLIARDIQ: ${{ secrets.GATEWAY_SECRET_BILLIARDIQ }}
+      GATEWAY_IMAGE: ${{ vars.GATEWAY_IMAGE }}
       # Variables
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USER: ${{ secrets.SSH_USER }}
@@ -88,7 +93,11 @@ jobs:
             echo "R2_BACKUP_ACCESS_KEY_ID='$R2_BACKUP_ACCESS_KEY_ID'"
             echo "R2_BACKUP_SECRET_ACCESS_KEY='$R2_BACKUP_SECRET_ACCESS_KEY'"
             echo "R2_DEFAULT_REGION='${R2_DEFAULT_REGION:-auto}'"
-            if [ -n "$POSTGRES_MONITOR_USER" ] && [ -n "$POSTGRES_MONITOR_PASSWORD" ] && [ -n "$RABBITMQ_MONITOR_USER" ] && [ -n "$RABBITMQ_MONITOR_PASSWORD" ]; then
+            [ -z "$GATEWAY_IMAGE" ] || echo "GATEWAY_IMAGE='$GATEWAY_IMAGE'"
+            [ -z "$GATEWAY_SECRET_AERO" ] || echo "GATEWAY_SECRET_AERO='$GATEWAY_SECRET_AERO'"
+            [ -z "$GATEWAY_SECRET_STREAMCIRCLE" ] || echo "GATEWAY_SECRET_STREAMCIRCLE='$GATEWAY_SECRET_STREAMCIRCLE'"
+            [ -z "$GATEWAY_SECRET_BILLIARDIQ" ] || echo "GATEWAY_SECRET_BILLIARDIQ='$GATEWAY_SECRET_BILLIARDIQ'"
+            if [ -n "$POSTGRES_MONITOR_USER" ] &&[ -n "$POSTGRES_MONITOR_PASSWORD" ] && [ -n "$RABBITMQ_MONITOR_USER" ] && [ -n "$RABBITMQ_MONITOR_PASSWORD" ]; then
               echo "OTEL_INFRA_PULL='infra-pull'"
               echo "POSTGRES_MONITOR_USER='$POSTGRES_MONITOR_USER'"
               echo "POSTGRES_MONITOR_PASSWORD='$POSTGRES_MONITOR_PASSWORD'"

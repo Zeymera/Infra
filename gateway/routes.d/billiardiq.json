@@ -1,0 +1,21 @@
+{
+  // BilliardIQ: the web application (service "webapp", container billiardiq-webapp, HTTP on port 8080 in its docker-compose.prod.yml).
+  "ReverseProxy": {
+    "Routes": {
+      "billiardiq-web": {
+        "ClusterId": "billiardiq-webapp",
+        "RateLimiterPolicy": "billiardiq",
+        "Match": {
+          "Hosts": [ "billiardiq.com" ],
+          "Path": "{**catch-all}"
+        }
+      }
+    },
+    "Clusters": {
+      "billiardiq-webapp": {
+        "Metadata": { "Secret": "billiardiq" },
+        "Destinations": { "destination1": { "Address": "http://billiardiq-webapp:8080" } }
+      }
+    }
+  }
+}

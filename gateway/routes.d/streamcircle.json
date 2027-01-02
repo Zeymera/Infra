@@ -1,0 +1,39 @@
+{
+  // StreamCircle: the web app and the API (same routes as the StreamCircle gateway: /api/* to the API, everything else to the web app).
+  // www.<host> is redirected to <host> by the gateway itself. The upstreams are container names on the shared network
+  // (the service names webapp/webapi exist in more than one project).
+  "ReverseProxy": {
+    "Routes": {
+      "streamcircle-api": {
+        "ClusterId": "streamcircle-webapi",
+        "Order": 1,
+        "RateLimiterPolicy": "streamcircle",
+        "Match": {
+          "Hosts": [ "streamcircle.app", "anindapaylas.net", "streamcircle.nl" ],
+          "Path": "/api/{**catch-all}"
+        },
+        "Metadata": { "BotFilter": "true" }
+      },
+      "streamcircle-web": {
+        "ClusterId": "streamcircle-webapp",
+        "Order": 2,
+        "RateLimiterPolicy": "streamcircle",
+        "Match": {
+          "Hosts": [ "streamcircle.app", "anindapaylas.net", "streamcircle.nl" ],
+          "Path": "{**catch-all}"
+        },
+        "Metadata": { "BotFilter": "true" }
+      }
+    },
+    "Clusters": {
+      "streamcircle-webapi": {
+        "Metadata": { "Secret": "streamcircle" },
+        "Destinations": { "destination1": { "Address": "http://sc_webapi:8080" } }
+      },
+      "streamcircle-webapp": {
+        "Metadata": { "Secret": "streamcircle" },
+        "Destinations": { "destination1": { "Address": "http://sc_webapp:8080" } }
+      }
+    }
+  }
+}

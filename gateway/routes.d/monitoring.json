@@ -1,0 +1,24 @@
+{
+  // Grafana of the Infra project. The original Host header is forwarded so that Grafana's root_url redirects work;
+  // WebSockets (Grafana Live) are proxied by default. Grafana gets no gateway secret header (it has its own login).
+  "ReverseProxy": {
+    "Routes": {
+      "monitoring-grafana": {
+        "ClusterId": "monitoring-grafana",
+        "Order": 0,
+        "RateLimiterPolicy": "monitoring",
+        "Match": {
+          "Hosts": [ "monitor.zeymera.net" ],
+          "Path": "{**catch-all}"
+        },
+        "Transforms": [ { "RequestHeaderOriginalHost": "true" } ]
+      }
+    },
+    "Clusters": {
+      "monitoring-grafana": {
+        "Metadata": { "Secret": "none" },
+        "Destinations": { "destination1": { "Address": "http://infra-grafana:3000" } }
+      }
+    }
+  }
+}
