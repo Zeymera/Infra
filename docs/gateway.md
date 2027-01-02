@@ -35,7 +35,7 @@ One container `zeymera-gateway` on `infra-net` (alias `zeymera-gateway`), publis
 1. **Three gateway secrets** (min 16 characters), as org secrets shared with the Infra repo:
    `GATEWAY_SECRET_AERO`, `GATEWAY_SECRET_STREAMCIRCLE`, `GATEWAY_SECRET_BILLIARDIQ`. Each must equal `Gateway__SharedSecret` of that project's services.
    The gateway refuses to start when one is missing. The Infra deploy writes them into the server's `.env` (same as the other secrets).
-2. **Variable `GATEWAY_IMAGE`** (for example `ghcr.io/zeymera/gateway:<tag>`). The image is built from the Gateway repo (Dockerfile); it has not been
+2. **Image:** fixed in `docker-compose.yml` as `ghcr.io/zeymera/gateway:latest` (no variable). It is built from the Gateway repo (Dockerfile) and has not been
    built or pushed yet. The server needs `docker login ghcr.io` once with a `read:packages` token if the image is private.
 3. **Certificates** copied to `/etc/ssl/cloudflare` on the server (`scp`), group 1001 readable: the four existing ones, plus `zeymera.net.pem/.key`.
    `anindapaylas.tr.pem` and `anindapaylas.tr.key` are the same names the old StreamCircle gateway already used.
@@ -63,7 +63,7 @@ Aero is not deployed. Confirm on the server first: `ss -tlnp | grep -E ':(80|443
 
 ## Cut-over order (nothing is removed from the old gateways until the owner has tested)
 
-1. **Prepare** (no traffic changes): Infra deployed; secrets, `GATEWAY_IMAGE`, certificates and the Grafana root URL in place; Cloudflare checklist done for the new names.
+1. **Prepare** (no traffic changes): Infra deployed; secrets, the gateway image, certificates and the Grafana root URL in place; Cloudflare checklist done for the new names.
    Copy the three Infra secrets to the server by running **Deploy Infra**.
 2. **Test on spare ports:** `GATEWAY_HTTP_PORT=8088 GATEWAY_HTTPS_PORT=8448 docker compose --profile gateway up -d gateway`, then for each host
    `curl -k --resolve <host>:8448:127.0.0.1 https://<host>:8448/` and an unknown host (expect 404). Cloudflare cannot reach these ports, so this is a local test only.

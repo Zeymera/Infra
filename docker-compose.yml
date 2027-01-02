@@ -192,7 +192,7 @@ services:
   gateway:
     <<: *service
     profiles: ["gateway"]
-    image: ${GATEWAY_IMAGE:-ghcr.io/zeymera/gateway:latest}
+    image: ghcr.io/zeymera/gateway:latest
     container_name: zeymera-gateway
     user: "1001:1001"
     ports:
